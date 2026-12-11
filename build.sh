@@ -8,7 +8,7 @@ PREFIX=${PREFIX:-/data/user/0/cc.codroid/files/usr}
 JAVA_HOME=${JAVA_HOME:-$PREFIX/lib/jvm/java-21-openjdk}
 ANDROID_JAR=${ANDROID_JAR:-$TMPDIR/pidesk-build/framework-api52.jar}
 BUILD="$ROOT/build"
-OUT="$ROOT/PiDesktop-1.0.0.apk"
+OUT="$ROOT/PiDesktop-1.1.0.apk"
 
 if [ ! -f "$ANDROID_JAR" ]; then
   echo "缺少编译用 framework jar: $ANDROID_JAR" >&2
@@ -30,7 +30,7 @@ echo "[2/6] aapt2 link"
   -R "$BUILD/res.zip" \
   --java "$BUILD/gen" \
   --min-sdk-version 26 --target-sdk-version 28 \
-  --version-code 17 --version-name 1.0.0 \
+  --version-code 18 --version-name 1.1.0 \
   -0 .zip \
   --auto-add-overlay
 

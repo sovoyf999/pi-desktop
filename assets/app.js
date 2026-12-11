@@ -1099,13 +1099,38 @@
     try { if (bridge && bridge.getApproveTools) on = !!bridge.getApproveTools(); } catch (e) {}
     b.textContent = '工具确认 ' + (on ? '开' : '关');
     b.classList.toggle('off', !on);
+    var at = $('approveTools');
+    if (at) { at.classList.toggle('on', on); at.textContent = on ? '开' : '关'; }
   }
 
-  function applyTheme(light) {
-    document.body.classList.toggle('light', !!light);
+  function applyTheme(mode) {
+    var light = mode !== false && mode !== 'dark';
+    document.body.classList.toggle('light', light);
+    document.body.classList.toggle('dark', !light);
     try { localStorage.setItem(THEME_KEY, light ? 'light' : 'dark'); } catch (e) {}
-    try { if (bridge && bridge.setThemeChrome) bridge.setThemeChrome(!!light); } catch (e) {}
+    try { if (bridge && bridge.setThemeChrome) bridge.setThemeChrome(light); } catch (e) {}
   }
+  var ACCENT_KEY = 'pi.accent';
+  function currentAccent() {
+    try { return localStorage.getItem(ACCENT_KEY) || '#3482ff'; } catch (e) { return '#3482ff'; }
+  }
+  function applyAccent(color) {
+    color = color || '#3482ff';
+    document.body.style.setProperty('--accent', color);
+    try { localStorage.setItem(ACCENT_KEY, color); } catch (e) {}
+  }
+  var COMPACT_KEY = 'pi.compact';
+  function applyCompact(on) {
+    document.body.classList.toggle('compact', !!on);
+    try { localStorage.setItem(COMPACT_KEY, on ? '1' : '0'); } catch (e) {}
+    setSwitch($('compactMode'), !!on);
+  }
+  function setSwitch(btn, on) {
+    if (!btn) return;
+    btn.classList.toggle('on', !!on);
+    btn.textContent = on ? '开' : '关';
+  }
+  function switchOn(btn) { return !!(btn && btn.classList.contains('on')); }
   function currentThemeLight() {
     var v = null;
     try { v = localStorage.getItem(THEME_KEY); } catch (e) {}
@@ -1581,18 +1606,39 @@
     sendCmd('prompt', { message: cmd });
   }
 
+  function loadPiSettings() {
+    var s = {};
+    try { s = JSON.parse(bridge.getPiSettings() || '{}'); } catch (e) { s = {}; }
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pref]'), function (b) {
+      var k = b.getAttribute('data-pref');
+      setSwitch(b, s[k] !== false);
+    });
+    var td = $('thinkDefault');
+    if (td) td.value = s.think_default || '';
+    var cm = $('compactMode');
+    if (cm) setSwitch(cm, document.body.classList.contains('compact'));
+    applyAccessChip();
+  }
+  function savePiPref(key, value) {
+    try { if (bridge && bridge.setPiPref) bridge.setPiPref(key, value); } catch (e) {}
+  }
+  function setAllApprovals(on) {
+    ['approve_tools', 'approve_bash', 'approve_edit', 'approve_write'].forEach(function (k) { savePiPref(k, on); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pref^="approve_"]'), function (b) { setSwitch(b, on); });
+    applyAccessChip();
+    toast(on ? '已设为逐项确认' : '已全部放行，重启 Pi 生效');
+  }
+
   function openSettings() {
     closeDrawer();
     $('setModel').textContent = S.model ? (S.model.name || S.model.id) : '未选择';
     try { $('setWorkspace').textContent = bridge && bridge.workspacePath ? bridge.workspacePath() : ''; } catch (e) { $('setWorkspace').textContent = ''; }
-    try {
-      if (bridge && bridge.getApproveTools) $('approveTools').textContent = bridge.getApproveTools() ? '开' : '关';
-    } catch (e) {}
-    applyAccessChip();
-    saveSchedules(getSchedules());
     applyTheme(currentThemeLight());
+    applyAccent(currentAccent());
     applyChatFont(currentChatFont());
-    $('settingsScrim').classList.remove('hidden');
+    loadPiSettings();
+    saveSchedules(getSchedules());
+    $('settingsScrim').classList.add('hidden');
     $('settingsSheet').classList.remove('hidden');
   }
   function closeSettings() {
@@ -2394,20 +2440,34 @@
       else respondExt({ confirmed: false });
     });
     $('extuiScrim').addEventListener('click', function () { respondExt({ cancelled: true }); });
-    $('approveTools').addEventListener('click', function () {
-      var on = $('approveTools').textContent !== '开';
-      try { bridge.setApproveTools(on); } catch (e) {}
-      $('approveTools').textContent = on ? '开' : '关';
-      applyAccessChip();
-      toast('工具确认已' + (on ? '打开' : '关闭') + '，下次连接生效');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pref]'), function (b) {
+      b.addEventListener('click', function () {
+        var on = !switchOn(b);
+        setSwitch(b, on);
+        savePiPref(b.getAttribute('data-pref'), on);
+        applyAccessChip();
+        toast((on ? '已开启：' : '已关闭：') + b.getAttribute('data-pref') + '，重启 Pi 生效');
+      });
     });
     $('accessChip').addEventListener('click', function () {
       var on = $('accessChip').textContent.indexOf('开') < 0;
-      try { bridge.setApproveTools(on); } catch (e) {}
-      var s = $('approveTools'); if (s) s.textContent = on ? '开' : '关';
+      savePiPref('approve_tools', on);
+      var s = $('approveTools'); if (s) setSwitch(s, on);
       applyAccessChip();
-      toast('工具确认已' + (on ? '打开' : '关闭') + '，下次连接生效');
+      toast('工具确认已' + (on ? '打开' : '关闭') + '，重启 Pi 生效');
     });
+    $('allowAll').addEventListener('click', function () { setAllApprovals(false); });
+    $('approveAll').addEventListener('click', function () { setAllApprovals(true); });
+    $('thinkDefault').addEventListener('change', function (e) { savePiPref('think_default', e.target.value || ''); toast('默认思考强度已保存'); });
+    $('applyPiSettings').addEventListener('click', function () { closeSettings(); restartRpc(); toast('正在按新设置重启 Pi…'); });
+    $('editAppendPrompt').addEventListener('click', function () { closeSettings(); openConfigEditor('APPEND_SYSTEM.md', '追加提示词', '写在这里的话会追加到 Pi 的系统提示词，对每轮生效。'); });
+    $('editAgents').addEventListener('click', function () { closeSettings(); openConfigEditor('AGENTS.md', '全局 AGENTS.md', 'Pi 的用户级长期说明，放在 ~/.pi/agent/AGENTS.md。'); });
+    $('openGithub').addEventListener('click', function () { try { bridge.openUrl('https://github.com/sovoyf999/pi-desktop'); } catch (e) {} });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-accent]'), function (b) {
+      b.addEventListener('click', function () { applyAccent(b.getAttribute('data-accent')); toast('强调色已切换'); });
+    });
+    $('compactMode').addEventListener('click', function () { applyCompact(!switchOn($('compactMode'))); });
+    $('setModelRow').addEventListener('click', function () { closeSettings(); openSheet(); });
     $('usageScrim').addEventListener('click', closeUsage);
     $('usageClose').addEventListener('click', closeUsage);
     $('usageRefresh').addEventListener('click', loadUsage);
@@ -2607,7 +2667,9 @@
     applyAccessChip();
     saveSchedules(getSchedules());
     applyTheme(currentThemeLight());
+    applyAccent(currentAccent());
     applyChatFont(currentChatFont());
+    try { applyCompact(localStorage.getItem(COMPACT_KEY) === '1'); } catch (e) {}
     try { bridge.ready(80, 24); } catch (e) { }
     startRpc();
   } else {

@@ -1250,6 +1250,37 @@ public class MainActivity extends Activity implements PiService.Listener {
         }
 
         @JavascriptInterface
+        public String getPiSettings() {
+            android.content.SharedPreferences p = getSharedPreferences("pi_settings", MODE_PRIVATE);
+            try {
+                StringWriter sw = new StringWriter();
+                JsonWriter w = new JsonWriter(sw);
+                w.beginObject();
+                for (String k : new String[]{"approve_tools", "approve_bash", "approve_edit", "approve_write",
+                        "tool_bash", "tool_read", "tool_edit", "tool_write", "skills", "mcp", "extensions"}) {
+                    w.name(k).value(p.getBoolean(k, true));
+                }
+                w.name("think_default").value(p.getString("think_default", ""));
+                w.endObject(); w.close();
+                return sw.toString();
+            } catch (Throwable t) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public void setPiPref(final String key, final String value) {
+            android.content.SharedPreferences.Editor e = getSharedPreferences("pi_settings", MODE_PRIVATE).edit();
+            if ("think_default".equals(key)) {
+                String v = value == null ? "" : value.trim();
+                if (v.length() == 0 || "off".equals(v) || "minimal".equals(v) || "low".equals(v) || "medium".equals(v) || "high".equals(v)) e.putString(key, v);
+            } else if (key != null && key.matches("(approve|tool)_(tools|bash|edit|write|read)|skills|mcp|extensions")) {
+                e.putBoolean(key, "1".equals(value) || "true".equalsIgnoreCase(value));
+            }
+            e.apply();
+        }
+
+        @JavascriptInterface
         public boolean getApproveTools() {
             return getSharedPreferences("pi_settings", MODE_PRIVATE).getBoolean("approve_tools", true);
         }
@@ -1648,7 +1679,7 @@ public class MainActivity extends Activity implements PiService.Listener {
         }
 
         private File piConfigFile(String name) {
-            if (name == null || !name.matches("[a-z0-9._-]{1,40}")) return null;
+            if (name == null || !name.matches("[A-Za-z0-9._-]{1,60}")) return null;
             return new File(new File(getFilesDir(), "home/.pi/agent"), name);
         }
 

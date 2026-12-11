@@ -9,6 +9,8 @@ export default function (pi) {
     if (process.env.PI_APPROVE_TOOLS !== "1") return;
     const name = event && event.toolName;
     if (!name || name === "read") return;
+    const perTool = process.env["PI_APPROVE_" + String(name).toUpperCase()];
+    if (perTool === "0") return;
     const input = (event && event.input) || {};
     let detail = "";
     if (name === "bash") detail = String(input.command || "");

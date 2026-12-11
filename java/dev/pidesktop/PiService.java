@@ -408,6 +408,44 @@ public class PiService extends Service implements RuntimeInstaller.Progress {
         return base;
     }
 
+    private boolean pref(String key, boolean def) {
+        try { return getSharedPreferences("pi_settings", MODE_PRIVATE).getBoolean(key, def); }
+        catch (Throwable t) { return def; }
+    }
+
+    private String thinkDefault() {
+        try { return getSharedPreferences("pi_settings", MODE_PRIVATE).getString("think_default", ""); }
+        catch (Throwable t) { return ""; }
+    }
+
+    private void addPiFlags(java.util.List<String> cmd) {
+        boolean b = pref("tool_bash", true), r = pref("tool_read", true),
+                e = pref("tool_edit", true), w = pref("tool_write", true);
+        if (!(b && r && e && w)) {
+            java.util.List<String> keep = new java.util.ArrayList<String>();
+            if (b) keep.add("bash");
+            if (r) keep.add("read");
+            if (e) keep.add("edit");
+            if (w) keep.add("write");
+            if (keep.isEmpty()) cmd.add("--no-tools");
+            else { cmd.add("--tools"); cmd.add(joinComma(keep)); }
+        }
+        if (!pref("skills", true)) cmd.add("--no-skills");
+        if (!pref("mcp", true)) cmd.add("--no-mcp");
+        if (!pref("extensions", true)) cmd.add("--no-extensions");
+        String th = thinkDefault();
+        if ("off".equals(th) || "minimal".equals(th) || "low".equals(th) || "medium".equals(th) || "high".equals(th)) {
+            cmd.add("--thinking");
+            cmd.add(th);
+        }
+    }
+
+    private static String joinComma(java.util.List<String> xs) {
+        StringBuilder b = new StringBuilder();
+        for (String x : xs) { if (b.length() > 0) b.append(','); b.append(x); }
+        return b.toString();
+    }
+
     private String[] buildEnv(File usr) {
         File home = new File(getFilesDir(), "home");
         File work = workDir();
@@ -434,7 +472,10 @@ public class PiService extends Service implements RuntimeInstaller.Progress {
                 "SSL_CERT_FILE=" + new File(usr, "etc/tls/cert.pem").getAbsolutePath(),
                 "SSL_CERT_DIR=" + new File(usr, "etc/tls/certs").getAbsolutePath(),
                 "OPENSSL_MODULES=" + new File(usr, "lib/ossl-modules").getAbsolutePath(),
-                "PI_APPROVE_TOOLS=" + (!backgroundRun && getSharedPreferences("pi_settings", MODE_PRIVATE).getBoolean("approve_tools", true) ? "1" : "0"),
+                "PI_APPROVE_TOOLS=" + (!backgroundRun && pref("approve_tools", true) ? "1" : "0"),
+                "PI_APPROVE_BASH=" + (pref("approve_bash", true) ? "1" : "0"),
+                "PI_APPROVE_EDIT=" + (pref("approve_edit", true) ? "1" : "0"),
+                "PI_APPROVE_WRITE=" + (pref("approve_write", true) ? "1" : "0"),
                 "GIT_EXEC_PATH=" + new File(usr, "libexec/git-core").getAbsolutePath(),
                 "GIT_TEMPLATE_DIR=" + new File(usr, "share/git-core/templates").getAbsolutePath(),
                 "ANDROID_ROOT=" + envOr("ANDROID_ROOT", "/system"),
@@ -709,11 +750,20 @@ public class PiService extends Service implements RuntimeInstaller.Progress {
                 if (!cli.isFile()) throw new IOException("缺少 pi: " + cli);
 
                 File approveExt = new File(usr, "share/pi/pi-permission.js");
-                String[] argv = shell
-                        ? new String[]{new File(usr, "bin/bash").getAbsolutePath(), "-l"}
-                        : (approveExt.isFile()
-                            ? new String[]{node.getAbsolutePath(), cli.getAbsolutePath(), "--extension", approveExt.getAbsolutePath()}
-                            : new String[]{node.getAbsolutePath(), cli.getAbsolutePath()});
+                java.util.List<String> tuiCmd = new java.util.ArrayList<String>();
+                if (shell) {
+                    tuiCmd.add(new File(usr, "bin/bash").getAbsolutePath());
+                    tuiCmd.add("-l");
+                } else {
+                    tuiCmd.add(node.getAbsolutePath());
+                    tuiCmd.add(cli.getAbsolutePath());
+                    if (approveExt.isFile() && pref("extensions", true)) {
+                        tuiCmd.add("--extension");
+                        tuiCmd.add(approveExt.getAbsolutePath());
+                    }
+                    addPiFlags(tuiCmd);
+                }
+                String[] argv = tuiCmd.toArray(new String[0]);
                 String[] env = buildEnv(usr);
 
                 int[] pidOut = new int[1];
@@ -935,10 +985,11 @@ public class PiService extends Service implements RuntimeInstaller.Progress {
                 rpcCmd.add("--session-dir");
                 rpcCmd.add(chatSessions.getAbsolutePath());
                 File approveExt = new File(usr, "share/pi/pi-permission.js");
-                if (approveExt.isFile()) {
+                if (approveExt.isFile() && pref("extensions", true)) {
                     rpcCmd.add("--extension");
                     rpcCmd.add(approveExt.getAbsolutePath());
                 }
+                addPiFlags(rpcCmd);
                 ProcessBuilder pb = new ProcessBuilder(rpcCmd);
                 pb.directory(work);
                 pb.environment().clear();

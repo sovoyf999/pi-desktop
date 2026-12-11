@@ -22,7 +22,7 @@ final class RuntimeInstaller {
     }
 
     private static final String TAG = "PiDesktop";
-    private static final String STAMP = "9";
+    private static final String STAMP = "10";
 
     private RuntimeInstaller() {
     }

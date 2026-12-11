@@ -113,7 +113,7 @@
       <div class="small-logo">π</div>
       <div class="drawer-head-txt">
         <div class="drawer-title">Pi</div>
-        <div class="drawer-sub">本地运行 · v1.0.0</div>
+        <div class="drawer-sub">本地运行 · v1.1.0</div>
       </div>
       <button class="icon-btn drawer-close" id="drawerClose" aria-label="收起">‹</button>
     </div>
@@ -383,23 +383,77 @@
   </div>
 
   <div id="settingsScrim" class="hidden"></div>
-  <div id="settingsSheet" class="hidden">
-    <div class="sheet-handle"></div>
-    <div class="sheet-head">
-      <div class="sheet-title">设置</div>
-      <button id="settingsClose" class="icon-btn">✕</button>
+  <div id="settingsSheet" class="settings-page hidden">
+    <header class="mi-top">
+      <button id="settingsClose" class="mi-back" aria-label="返回">‹</button>
+      <div class="mi-top-text"><div class="mi-title">设置</div><div class="mi-sub">Pi Desktop 1.1.0 · Pi 1.9.1</div></div>
+    </header>
+    <div class="mi-scroll">
+      <div class="mi-sec">模型与思考</div>
+      <div class="mi-card">
+        <button class="mi-row" id="setModelRow">
+          <span class="mi-ico">◎</span><span class="mi-row-main"><b>当前模型</b><small id="setModel">—</small></span><span class="mi-chev">›</span>
+        </button>
+        <button class="mi-row" id="setProvider">
+          <span class="mi-ico">⇄</span><span class="mi-row-main"><b>接口与 API Key</b><small>切换厂商、填 Key、自定义接口</small></span><span class="mi-chev">›</span>
+        </button>
+        <div class="mi-row">
+          <span class="mi-ico">◐</span><span class="mi-row-main"><b>默认思考强度</b><small>新会话使用；模型不支持时自动忽略</small></span>
+          <select id="thinkDefault" class="mi-select">
+            <option value="">跟随模型</option><option value="off">off</option><option value="minimal">minimal</option>
+            <option value="low">low</option><option value="medium">medium</option><option value="high">high</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="mi-sec">能力</div>
+      <div class="mi-card">
+        <div class="mi-row"><span class="mi-ico">⌘</span><span class="mi-row-main"><b>bash 命令</b><small>运行 shell 命令、构建和测试</small></span><button class="mi-switch" data-pref="tool_bash">开</button></div>
+        <div class="mi-row"><span class="mi-ico">◫</span><span class="mi-row-main"><b>读取文件</b><small>读取工作区内容</small></span><button class="mi-switch" data-pref="tool_read">开</button></div>
+        <div class="mi-row"><span class="mi-ico">✎</span><span class="mi-row-main"><b>编辑文件</b><small>精确修改已有文件</small></span><button class="mi-switch" data-pref="tool_edit">开</button></div>
+        <div class="mi-row"><span class="mi-ico">＋</span><span class="mi-row-main"><b>写入文件</b><small>新建或整体覆盖文件</small></span><button class="mi-switch" data-pref="tool_write">开</button></div>
+        <div class="mi-row"><span class="mi-ico">✦</span><span class="mi-row-main"><b>技能</b><small>加载 ~/.pi/agent/skills</small></span><button class="mi-switch" data-pref="skills">开</button></div>
+        <div class="mi-row"><span class="mi-ico">⛓</span><span class="mi-row-main"><b>MCP 服务器</b><small>连接 ~/.pi/agent/mcp.json</small></span><button class="mi-switch" data-pref="mcp">开</button></div>
+        <div class="mi-row"><span class="mi-ico">🧩</span><span class="mi-row-main"><b>扩展</b><small>加载 Pi 扩展；关闭时工具确认也失效</small></span><button class="mi-switch" data-pref="extensions">开</button></div>
+      </div>
+
+      <div class="mi-sec">权限</div>
+      <div class="mi-card">
+        <div class="mi-row"><span class="mi-ico">🛡</span><span class="mi-row-main"><b>工具确认</b><small>总开关；关闭等于全部放行</small></span><button class="mi-switch" id="approveTools" data-pref="approve_tools">开</button></div>
+        <div class="mi-row"><span class="mi-ico">⌘</span><span class="mi-row-main"><b>bash 前确认</b><small>每次执行命令前询问</small></span><button class="mi-switch" data-pref="approve_bash">开</button></div>
+        <div class="mi-row"><span class="mi-ico">✎</span><span class="mi-row-main"><b>编辑前确认</b><small>每次修改文件前询问</small></span><button class="mi-switch" data-pref="approve_edit">开</button></div>
+        <div class="mi-row"><span class="mi-ico">＋</span><span class="mi-row-main"><b>写入前确认</b><small>每次新建/覆盖文件前询问</small></span><button class="mi-switch" data-pref="approve_write">开</button></div>
+        <div class="mi-row mi-actions-row">
+          <button class="mi-pill danger" id="allowAll">全部放行</button>
+          <button class="mi-pill" id="approveAll">全部确认</button>
+        </div>
+      </div>
+
+      <div class="mi-sec">提示词</div>
+      <div class="mi-card">
+        <button class="mi-row" id="editAppendPrompt"><span class="mi-ico">✎</span><span class="mi-row-main"><b>追加提示词</b><small>APPEND_SYSTEM.md，对每轮生效</small></span><span class="mi-chev">›</span></button>
+        <button class="mi-row" id="editAgents"><span class="mi-ico">▤</span><span class="mi-row-main"><b>全局 AGENTS.md</b><small>Pi 的用户级长期说明</small></span><span class="mi-chev">›</span></button>
+      </div>
+
+      <div class="mi-sec">外观</div>
+      <div class="mi-card">
+        <div class="mi-row"><span class="mi-ico">☀</span><span class="mi-row-main"><b>主题</b><small>浅色 / 深色</small></span><span class="mi-acts"><button class="mi-pill" id="themeLight">浅色</button><button class="mi-pill" id="themeDark">深色</button></span></div>
+        <div class="mi-row"><span class="mi-ico">🎨</span><span class="mi-row-main"><b>强调色</b><small>MIUI 蓝 / 暖橙 / 青绿</small></span><span class="mi-acts"><button class="mi-dot blue" data-accent="#3482ff"></button><button class="mi-dot orange" data-accent="#c25f3f"></button><button class="mi-dot green" data-accent="#2e8b57"></button></span></div>
+        <div class="mi-row"><span class="mi-ico">Aa</span><span class="mi-row-main"><b>聊天字号</b><small>12–22 px</small></span><span class="mi-acts"><button class="mi-pill" id="fontMinus">A−</button><span id="setFont" class="mi-val">15</span><button class="mi-pill" id="fontPlus">A+</button></span></div>
+        <div class="mi-row"><span class="mi-ico">▤</span><span class="mi-row-main"><b>紧凑模式</b><small>缩小消息和卡片间距</small></span><button class="mi-switch" id="compactMode">关</button></div>
+      </div>
+
+      <div class="mi-sec">数据与关于</div>
+      <div class="mi-card">
+        <div class="mi-row"><span class="mi-ico">🗂</span><span class="mi-row-main"><b>工作区</b><small id="setWorkspace" class="mono"></small></span></div>
+        <button class="mi-row" id="setNewSession"><span class="mi-ico">＋</span><span class="mi-row-main"><b>新建会话</b><small>清空当前上下文，开始新对话</small></span><span class="mi-chev">›</span></button>
+        <button class="mi-row" id="applyPiSettings"><span class="mi-ico">⟳</span><span class="mi-row-main"><b>应用设置并重启 Pi</b><small>能力、权限和提示词改动需要重启</small></span><span class="mi-chev">›</span></button>
+        <button class="mi-row" id="openGithub"><span class="mi-ico">⌂</span><span class="mi-row-main"><b>GitHub 项目</b><small>sovoyf999/pi-desktop</small></span><span class="mi-chev">›</span></button>
+        <div class="mi-row"><span class="mi-ico">ⓘ</span><span class="mi-row-main"><b>Pi Desktop</b><small>1.1.0 · 本地执行 · 不上传文件</small></span></div>
+      </div>
+      <div class="mi-foot">Pi 1.9.1 官方运行时 · 调试签名的侧载版本</div>
     </div>
-    <div class="settings-body">
-      <div class="set-row"><span>工具确认</span><span class="set-acts"><button class="set-btn" id="approveTools">开</button></span></div>
-      <div class="set-row"><span>主题</span><span class="set-acts"><button class="set-btn" id="themeLight">浅色</button><button class="set-btn" id="themeDark">深色</button></span></div>
-      <div class="set-row"><span>当前模型</span><span id="setModel" class="set-val">—</span></div>
-      <div class="set-row"><span>接口</span><button id="setProvider" class="set-btn">管理接口与 Key</button></div>
-      <div class="set-row"><span>工作区</span><span id="setWorkspace" class="set-val mono"></span></div>
-      <div class="set-row"><span>聊天字号</span><span class="set-acts"><button class="set-btn" id="fontMinus">A−</button><span id="setFont" class="set-val">15</span><button class="set-btn" id="fontPlus">A+</button></span></div>
-      <div class="set-row"><span>当前对话</span><button id="setNewSession" class="set-btn">新会话</button></div>
-      <div class="set-row"><span>关于</span><span class="set-val">Pi Desktop 1.0.0</span></div>
-      <div class="set-note">Pi 1.9.1 官方运行时 · 本地执行，不上传文件</div>
-    </div>
+  </div>
   </div>
 
   <div id="toast" class="hidden"></div>

@@ -11,6 +11,8 @@ const bridge = {
   ready() {}, startRpc() {}, restartRpc() {}, rpcSend() {}, send() {}, resize() {},
   startTty() {}, startShell() {}, action() {}, takePhoto() {}, setThemeChrome() {},
   getApproveTools() { return true; }, setApproveTools() {},
+  getPiSettings() { return JSON.stringify({ approve_tools: true, approve_bash: true, approve_edit: true, approve_write: true, tool_bash: true, tool_read: true, tool_edit: true, tool_write: true, skills: true, mcp: true, extensions: true, think_default: "medium" }); },
+  setPiPref() {},
   listSessions() { return '[{"path":"/a.jsonl","name":"alpha","time":1796978000000}]'; },
   listFiles() { return "[]"; }, readFile() { return "{}"; }, saveFile() { return '{"ok":true}'; },
   mkdir() { return '{"ok":true}'; }, renameSession() { return '{"ok":true}'; },
@@ -55,6 +57,9 @@ must(!!d.getElementById("accessChip"), "missing access chip");
 const click = (id) => d.getElementById(id).click();
 click("drawerSettings");
 must(!d.getElementById("settingsSheet").classList.contains("hidden"), "settings did not open");
+must(d.querySelectorAll(".mi-switch").length >= 10, "MiuiX settings switches missing");
+must(!!d.getElementById("allowAll") && !!d.getElementById("editAppendPrompt"), "settings sections missing");
+click("allowAll");
 click("settingsClose");
 click("drawerSched");
 must(!d.getElementById("schedSheet").classList.contains("hidden"), "scheduler did not open");
