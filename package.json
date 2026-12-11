@@ -1,6 +1,6 @@
 {
   "name": "pi-desktop",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "Android client that runs the official Pi coding agent locally",
   "scripts": {

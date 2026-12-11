@@ -20,7 +20,7 @@ APK 里自带 Node、Pi、bash、git、curl、jq，agent 在应用私有目录�
 从 [Releases](https://github.com/sovoyf999/pi-desktop/releases/latest) 下载最新 APK。
 
 - 包名：`dev.pidesktop`
-- 版本：`1.1.0`（versionCode 18）
+- 版本：`1.1.1`（versionCode 19）
 - minSdk 26，targetSdk 28，arm64-v8a
 - 调试签名、侧载版本，没有上架 Google Play
 - APK 约 222 MB；首次启动会在应用私有目录展开约 200 MB 运行时，界面会显示进度。语音输入需要系统语音服务和录音权限。
@@ -105,7 +105,7 @@ python3 -I stage-runtime.py
 
 # 3. 编译、打包、签名
 ./build.sh
-# → PiDesktop-1.1.0.apk
+# → PiDesktop-1.1.1.apk
 ```
 
 目前还没有标准的 Gradle / Android SDK 构建；源码是普通 Java + JNI，可以自行移植。

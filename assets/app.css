@@ -692,3 +692,31 @@ body.compact .mi-row { min-height: 54px; padding-top: 7px; padding-bottom: 7px; 
 body.compact .msg.bot .body { gap: 6px; }
 #settingsSheet.settings-page { inset: 0; bottom: 0; max-height: none; border-radius: 0; border-top: 0; overflow: hidden; padding-bottom: 0; display: flex; }
 #settingsSheet.settings-page .mi-scroll { flex: 1 1 auto; }
+/* Miuix preference look: clean text rows, large radius cards */
+.settings-page { background: #f7f7f8; }
+body.dark .settings-page { background: #000; }
+.mi-top { background: transparent; padding: calc(var(--safe-t) + 18px) 20px 10px; }
+.mi-title { font-size: 34px; font-weight: 600; letter-spacing: -.6px; }
+.mi-sub { font-size: 12px; color: #8e8e93; margin-top: 4px; }
+.mi-scroll { padding: 0 16px calc(28px + var(--safe-b)); }
+.mi-sec { font-size: 13px; font-weight: 500; color: #8e8e93; padding: 20px 8px 8px; }
+.mi-card { border-radius: 24px; background: #fff; }
+body.dark .mi-card { background: #1c1c1e; }
+.mi-row { min-height: 64px; padding: 0 20px; border-bottom: 1px solid rgba(0,0,0,.055); gap: 10px; }
+body.dark .mi-row { border-bottom-color: rgba(255,255,255,.07); }
+.mi-ico { display: none; }
+.mi-row-main b { font-size: 17px; font-weight: 500; letter-spacing: -.1px; }
+.mi-row-main small { display: none; }
+.mi-chev { font-size: 22px; color: #c7c7cc; }
+.mi-val { font-size: 16px; color: #8e8e93; }
+.mi-select { background: transparent; color: #8e8e93; font-size: 16px; padding: 4px 0; }
+.mi-switch { width: 52px; height: 32px; border-radius: 16px; background: #e5e5ea; }
+.mi-switch::after { top: 3px; left: 3px; width: 26px; height: 26px; }
+.mi-switch.on::after { transform: translateX(20px); }
+.mi-pill { border: 0; background: #f2f2f7; color: #007aff; border-radius: 10px; padding: 8px 12px; font-size: 14px; }
+body.dark .mi-pill { background: #2c2c2e; color: #0a84ff; }
+.mi-pill.danger { color: #ff3b30; }
+.mi-actions-row { justify-content: flex-end; gap: 10px; }
+.mi-dot { width: 28px; height: 28px; }
+.mi-foot { padding: 24px 0 0; color: #8e8e93; font-size: 12px; }
+@media (prefers-color-scheme: dark) {}

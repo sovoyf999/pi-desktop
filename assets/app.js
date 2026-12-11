@@ -2626,15 +2626,25 @@
   window.piAuthState = piAuthState;
 
   window.piBack = function () {
-    if (!$('loginSheet').classList.contains('hidden')) {
-      if (S.authActive) cancelAuth();
-      else closeLogin();
-      return true;
-    }
-    if (!$('sessionSheet').classList.contains('hidden')) { closeSessions(); return true; }
+    function open(id) { var el = $(id); return el && !el.classList.contains('hidden'); }
+    // 弹层从上到下，一层一层退，最后才离开应用
+    if (open('extuiSheet')) { respondExt({ cancelled: true }); return true; }
+    if (open('configSheet')) { closeConfigEditor(); return true; }
+    if (open('loginSheet')) { if (S.authActive) cancelAuth(); else closeLogin(); return true; }
+    if (open('settingsSheet')) { closeSettings(); return true; }
+    if (open('plusSheet')) { closePlus(); return true; }
+    if (open('searchSheet')) { closeSearch(); return true; }
+    if (open('librarySheet')) { closeLibrary(); return true; }
+    if (open('extSheet')) { closeExtensions(); return true; }
+    if (open('lineageSheet')) { closeLineage(); return true; }
+    if (open('schedSheet')) { closeSchedules(); return true; }
+    if (open('bookmarkSheet')) { closeBookmarks(); return true; }
+    if (open('usageSheet')) { closeUsage(); return true; }
+    if (open('projectSheet')) { $('projectScrim').classList.add('hidden'); $('projectSheet').classList.add('hidden'); return true; }
+    if (open('sessionSheet')) { closeSessions(); return true; }
     if (filesBackAction()) return true;
-    if (!$('modelSheet').classList.contains('hidden')) { closeSheet(); return true; }
-    if (!$('drawer').classList.contains('hidden')) { closeDrawer(); return true; }
+    if (open('modelSheet')) { closeSheet(); return true; }
+    if (open('drawer')) { closeDrawer(); return true; }
     if (S.mode === 'terminal') { showChat(); return true; }
     return false;
   };

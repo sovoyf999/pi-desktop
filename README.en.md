@@ -21,7 +21,7 @@ The UI is our own Android/WebView implementation. cccodroid's layout is a design
 Get the latest APK from [Releases](https://github.com/sovoyf999/pi-desktop/releases/latest).
 
 - Package: `dev.pidesktop`
-- Version: `1.1.0` (versionCode 18)
+- Version: `1.1.1` (versionCode 19)
 - minSdk 26, targetSdk 28, arm64-v8a
 - Debug-signed sideload build; not on Google Play
 - APK ≈ 222 MB. On first launch it extracts ≈ 200 MB of runtime into app-private storage and shows progress.
@@ -107,7 +107,7 @@ python3 -I stage-runtime.py
 
 # 3. Compile, package and sign
 ./build.sh
-# → PiDesktop-1.1.0.apk
+# → PiDesktop-1.1.1.apk
 ```
 
 A standard Android SDK/Gradle build is not included yet; the source layout is plain Java + native JNI

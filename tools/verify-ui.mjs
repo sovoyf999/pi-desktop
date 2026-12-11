@@ -60,7 +60,9 @@ must(!d.getElementById("settingsSheet").classList.contains("hidden"), "settings 
 must(d.querySelectorAll(".mi-switch").length >= 10, "MiuiX settings switches missing");
 must(!!d.getElementById("allowAll") && !!d.getElementById("editAppendPrompt"), "settings sections missing");
 click("allowAll");
-click("settingsClose");
+must(w.piBack() === true, "back did not close settings");
+must(d.getElementById("settingsSheet").classList.contains("hidden"), "settings still visible after back");
+click("drawerSettings");
 click("drawerSched");
 must(!d.getElementById("schedSheet").classList.contains("hidden"), "scheduler did not open");
 click("schedClose");
@@ -86,7 +88,8 @@ const si = d.getElementById("searchInput"); si.value = "hello"; si.dispatchEvent
 click("searchClose");
 w.piRpc(Buffer.from(JSON.stringify({ type: "extension_ui_request", id: "u1", method: "confirm", title: "允许？", message: "echo x" })).toString("base64"));
 must(!d.getElementById("extuiSheet").classList.contains("hidden"), "extension confirmation did not open");
-click("extuiAllow");
+must(w.piBack() === true, "back did not close extension confirmation");
+must(d.getElementById("extuiSheet").classList.contains("hidden"), "extension confirmation still visible after back");
 w.close();
 if (errors.length) {
   console.error("UI GATE FAILED:");
