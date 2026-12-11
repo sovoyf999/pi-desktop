@@ -1,0 +1,77 @@
+// Pi Desktop UI gate: boots the real assets in jsdom with a stubbed Android bridge.
+// Catches broken selectors, missing sheets, brand regressions and JS exceptions before packaging.
+import fs from "node:fs";
+import path from "node:path";
+import { JSDOM } from "/data/user/0/cc.codroid/files/home/workspace/node_modules/jsdom/lib/api.js";
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const html = fs.readFileSync(path.join(root, "assets/index.html"), "utf8").replace(/<script src="[^"]+"><\/script>/g, "");
+const errors = [];
+const bridge = {
+  ready() {}, startRpc() {}, restartRpc() {}, rpcSend() {}, send() {}, resize() {},
+  startTty() {}, startShell() {}, action() {}, takePhoto() {}, setThemeChrome() {},
+  getApproveTools() { return true; }, setApproveTools() {},
+  listSessions() { return '[{"path":"/a.jsonl","name":"alpha","time":1796978000000}]'; },
+  listFiles() { return "[]"; }, readFile() { return "{}"; }, saveFile() { return '{"ok":true}'; },
+  mkdir() { return '{"ok":true}'; }, renameSession() { return '{"ok":true}'; },
+  deleteSession() { return '{"ok":true}'; }, shareSession() { return '{"ok":true}'; },
+  saveApiKey() { return "ok"; }, saveCustomProvider() { return "ok"; },
+  workspacePath() { return "/data/x"; }, listProjects() { return "[]"; },
+  selectProject() { return '{"ok":true}'; }, readPiConfig() { return '{"ok":true,"content":"{}"}'; },
+  savePiConfig() { return '{"ok":true}'; }, listBookmarks() { return "[]"; },
+  addBookmark() { return '{"ok":true}'; }, deleteBookmark() { return '{"ok":true}'; },
+  importFile() { return '{"ok":true,"path":"x"}'; },
+  listPiExtensions() { return '{"extensions":["a.ts"],"skills":[],"prompts":[],"mcp":["m1"]}'; },
+  copyText() {}, openUrl() {}, openOAuth() {}, authInput() {}, authCancel() {},
+};
+const dom = new JSDOM(html, {
+  url: "http://localhost/", runScripts: "outside-only", pretendToBeVisual: true,
+  beforeParse(w) {
+    w.AndroidBridge = bridge;
+    w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+    w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+  },
+});
+const w = dom.window;
+for (const f of ["xterm.js", "addon-fit.js", "marked.js", "purify.js", "app.js"]) {
+  try { w.eval(fs.readFileSync(path.join(root, "assets", f), "utf8")); }
+  catch (e) { errors.push(f + ": " + e.message); }
+}
+const d = w.document;
+const must = (ok, msg) => { if (!ok) errors.push(msg); };
+must(d.title === "Pi", "title is not Pi");
+must(!/Claude|cccodroid|\bccc\b/i.test(d.body.textContent), "visible brand leftovers");
+must(!!d.getElementById("plusSheet"), "missing plus sheet");
+must(!!d.getElementById("extuiSheet"), "missing tool confirmation sheet");
+must(!!d.getElementById("schedSheet"), "missing scheduler sheet");
+must(!!d.getElementById("lineageSheet"), "missing lineage sheet");
+must(!!d.getElementById("extSheet"), "missing extensions sheet");
+const click = (id) => d.getElementById(id).click();
+click("drawerSettings");
+must(!d.getElementById("settingsSheet").classList.contains("hidden"), "settings did not open");
+click("settingsClose");
+click("drawerSched");
+must(!d.getElementById("schedSheet").classList.contains("hidden"), "scheduler did not open");
+click("schedClose");
+click("drawerLineage");
+must(!d.getElementById("lineageSheet").classList.contains("hidden"), "lineage did not open");
+click("lineageClose");
+click("drawerUsage");
+must(!d.getElementById("usageSheet").classList.contains("hidden"), "usage did not open");
+click("usageClose");
+click("drawerBookmarks");
+must(!d.getElementById("bookmarkSheet").classList.contains("hidden"), "bookmarks did not open");
+click("bookmarkClose");
+click("drawerExt");
+must(!d.getElementById("extSheet").classList.contains("hidden"), "extensions did not open");
+click("extClose");
+w.piRpc(Buffer.from(JSON.stringify({ type: "extension_ui_request", id: "u1", method: "confirm", title: "允许？", message: "echo x" })).toString("base64"));
+must(!d.getElementById("extuiSheet").classList.contains("hidden"), "extension confirmation did not open");
+click("extuiAllow");
+w.close();
+if (errors.length) {
+  console.error("UI GATE FAILED:");
+  for (const e of errors) console.error(" - " + e);
+  process.exit(1);
+}
+console.log("UI gate OK: boot, sheets, brand, extension confirmation");

@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Pi</title>
+<link rel="stylesheet" href="xterm.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="light">
+<div id="app">
+  <header id="topbar">
+    <button id="menuBtn" class="icon-btn" aria-label="菜单">☰</button>
+    <div class="titles">
+      <div id="title">Pi</div>
+      <div id="subtitle">workspace</div>
+    </div>
+    <div class="top-actions">
+      <button id="filesBtn" class="icon-btn" title="文件">📁</button>
+      <button id="termBtn" class="icon-btn" title="终端">⌘</button>
+      <button id="modelBtn" class="chip">模型</button>
+      <button id="newBtn" class="icon-btn" title="新会话">＋</button>
+    </div>
+  </header>
+
+  <div id="ctxBar"><span id="ctxText">上下文 —</span><span id="ctxRight"></span></div>
+
+  <main id="chatScroll">
+    <div id="chat"></div>
+    <div id="empty" class="empty">
+      <div class="big-logo">π</div>
+      <div class="empty-title">有什么要做的？</div>
+      <div class="empty-sub">Pi 会在本地工作区里读写文件、跑命令。</div>
+      <div class="hints">
+        <button class="hint" data-hint="看看这个项目里有什么">看看这个项目里有什么</button>
+        <button class="hint" data-hint="解释一下当前的目录结构">解释一下当前的目录结构</button>
+        <button class="hint" data-hint="帮我写一个 Python 脚本">帮我写一个 Python 脚本</button>
+      </div>
+    </div>
+  </main>
+
+  <div id="composerWrap">
+    <div id="statusLine">
+      <span id="statusDot"></span>
+      <span id="statusText">正在连接 Pi…</span>
+      <span id="ctxUsage"></span>
+      <span id="modelName"></span>
+    </div>
+    <div id="attachChips" class="hidden"></div>
+    <div id="composer">
+      <button id="attachBtn" class="composer-attach" title="附加图片">＋</button>
+      <textarea id="input" rows="1" placeholder="给 Pi 派个活…" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <button id="sendBtn" class="send" title="发送" disabled>↑</button>
+    </div>
+    <input id="attachInput" type="file" accept="*/*" multiple class="hidden">
+    <div id="composerHint">Enter 发送 · Shift+Enter 换行</div>
+  </div>
+
+  <section id="filesPage" class="page hidden">
+    <header class="subbar">
+      <button id="filesBack" class="icon-btn" aria-label="返回">‹</button>
+      <div id="filesTitle" class="subbar-title">工作区</div>
+      <button id="filesNewFile" class="icon-btn" title="新建文件">＋</button>
+      <button id="filesMkdir" class="icon-btn" title="新建文件夹">▱</button>
+      <button id="filesRefresh" class="chip">刷新</button>
+    </header>
+    <div id="filesList"></div>
+    <div id="filePreview" class="hidden">
+      <header class="subbar">
+        <button id="previewBack" class="icon-btn" aria-label="返回">‹</button>
+        <div id="previewTitle" class="subbar-title">文件</div>
+        <button id="previewEdit" class="chip">编辑</button>
+        <button id="previewCopy" class="chip">复制路径</button>
+      </header>
+      <div id="previewBody"></div>
+    </div>
+  </section>
+
+  <section id="termPage" class="page hidden">
+    <header class="subbar">
+      <button id="termBack" class="icon-btn" aria-label="返回">‹</button>
+      <div class="subbar-title" id="termTitle">终端 · Pi</div>
+      <button id="termMode" class="chip">Shell</button>
+      <button id="termRestart" class="chip">重启</button>
+    </header>
+    <div id="term"></div>
+    <div id="keys">
+      <button data-send="esc" title="Esc">esc</button>
+      <button data-send="tab" title="Tab">tab</button>
+      <button data-send="cc" title="Ctrl+C">^C</button>
+      <button data-send="cd" title="Ctrl+D">^D</button>
+      <button data-send="cl" title="Ctrl+L">^L</button>
+      <span class="sep"></span>
+      <button data-send="left" title="左">←</button>
+      <button data-send="up" title="上">↑</button>
+      <button data-send="down" title="下">↓</button>
+      <button data-send="right" title="右">→</button>
+      <span class="sep"></span>
+      <button data-act="redraw" title="重绘">⟳</button>
+      <button id="fontdec" title="缩小字号">A−</button>
+      <button id="fontinc" title="放大字号">A+</button>
+      <button data-act="focus" title="键盘">⌨</button>
+    </div>
+  </section>
+
+  <div id="scrim" class="hidden"></div>
+  <aside id="drawer" class="hidden">
+    <div class="drawer-head">
+      <div class="small-logo">π</div>
+      <div class="drawer-head-txt">
+        <div class="drawer-title">Pi</div>
+        <div class="drawer-sub">本地运行 · v0.9.0</div>
+      </div>
+      <button class="icon-btn drawer-close" id="drawerClose" aria-label="收起">‹</button>
+    </div>
+    <button class="drawer-new" id="drawerNew">＋ 新对话</button>
+    <nav class="drawer-nav">
+      <button class="drawer-item on" id="drawerSessions"><span class="di">💬</span>对话</button>
+      <button class="drawer-item" id="drawerProjects"><span class="di">🗂</span>项目</button>
+      <button class="drawer-item" id="drawerLineage"><span class="di">🕸</span>脉络</button>
+      <button class="drawer-item" id="drawerFiles"><span class="di">📁</span>工作区文件</button>
+      <button class="drawer-item" id="drawerTerm"><span class="di">⌨</span>终端</button>
+      <button class="drawer-item" id="drawerModel"><span class="di">⚙</span>模型</button>
+      <button class="drawer-item" id="drawerCaps"><span class="di">⚡</span>能力</button>
+      <button class="drawer-item" id="drawerExt"><span class="di">🧩</span>扩展</button>
+      <button class="drawer-item" id="drawerSched"><span class="di">⏱</span>定时任务</button>
+      <button class="drawer-item" id="drawerUsage"><span class="di">📊</span>用量</button>
+      <button class="drawer-item" id="drawerBookmarks"><span class="di">🔖</span>书签</button>
+      <button class="drawer-item" id="drawerSettings"><span class="di">☀</span>设置</button>
+      <button class="drawer-item" id="drawerLogin"><span class="di">🔑</span>登录模型</button>
+    </nav>
+    <div class="drawer-sec-title">最近</div>
+    <div id="drawerRecent" class="drawer-recent"></div>
+    <div class="drawer-grow"></div>
+    <div class="drawer-acct" id="drawerAcct">
+      <div class="acct-av">P</div>
+      <div class="acct-main"><div class="acct-name">Pi</div><div class="acct-sub" id="drawerAcctSub">本地运行</div></div>
+      <button class="icon-btn" id="drawerAcctMore">⋯</button>
+    </div>
+    <div class="drawer-tools">
+      <button id="drawerRefresh">刷新连接</button>
+      <button id="drawerCopyPath">复制工作区路径</button>
+    </div>
+    <div class="drawer-path" id="workspacePath"></div>
+    <div class="drawer-foot">Pi 1.9.1 · 自绘界面</div>
+  </aside>
+
+  <div id="sheetScrim" class="hidden"></div>
+  <div id="modelSheet" class="hidden">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">选择模型</div>
+      <button id="sheetClose" class="icon-btn">✕</button>
+    </div>
+    <div id="thinkWrap" class="think-wrap hidden">
+      <div class="think-title">思考强度</div>
+      <div id="thinkLevels" class="think-levels"></div>
+    </div>
+    <div id="modelList"></div>
+  </div>
+
+  <div id="loginScrim" class="hidden"></div>
+  <div id="loginSheet" class="hidden">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">登录模型</div>
+      <button id="loginClose" class="icon-btn">✕</button>
+    </div>
+    <div class="login-tabs">
+      <button id="tabOauth" class="active">账号登录</button>
+      <button id="tabKey">API Key</button>
+      <button id="tabCustom">自定义</button>
+    </div>
+    <div id="oauthPane" class="login-pane">
+      <div class="login-hint">用订阅账号登录。整个过程在应用内完成，不用输命令，也不会切走后台。</div>
+      <div class="provider-grid" id="oauthProviders"></div>
+      <div id="oauthFlow" class="hidden">
+        <div id="oauthStatus" class="auth-status"></div>
+        <div id="deviceCode" class="device-code hidden"></div>
+        <div id="oauthUrlRow" class="hidden">
+          <button id="oauthOpen" class="primary-btn">打开登录页</button>
+          <button id="oauthBrowser" class="link-btn">用系统浏览器</button>
+        </div>
+        <div id="oauthCodeRow" class="hidden">
+          <input id="authCode" placeholder="粘贴授权码 / 回调地址">
+          <button id="authSubmit" class="primary-btn">提交</button>
+        </div>
+        <button id="authCancel" class="link-btn">取消登录</button>
+      </div>
+    </div>
+    <div id="keyPane" class="login-pane hidden">
+      <div class="login-hint">API Key 只保存在本机 <span class="mono">~/.pi/agent/auth.json</span>，不会上传。</div>
+      <label class="field-label">提供商</label>
+      <select id="keyProvider"></select>
+      <label class="field-label">API Key</label>
+      <input id="keyInput" type="password" placeholder="粘贴 API Key" autocomplete="off" spellcheck="false">
+      <button id="keySave" class="primary-btn">保存并连接</button>
+      <div id="keyError" class="auth-status"></div>
+    </div>
+    <div id="customPane" class="login-pane hidden">
+      <div class="login-hint">接入任何 OpenAI / Anthropic 兼容的接口。保存后会出现在模型列表里。</div>
+      <label class="field-label">标识（英文，用于配置）</label>
+      <input id="customId" class="login-input" placeholder="my-endpoint" autocapitalize="off" spellcheck="false">
+      <label class="field-label">显示名称（可选）</label>
+      <input id="customName" class="login-input" placeholder="我的接口">
+      <label class="field-label">接口地址</label>
+      <input id="customUrl" class="login-input" placeholder="https://example.com/v1" autocapitalize="off" spellcheck="false">
+      <label class="field-label">协议</label>
+      <select id="customApi" class="login-input">
+        <option value="openai-completions">OpenAI 兼容（chat/completions）</option>
+        <option value="openai-responses">OpenAI Responses</option>
+        <option value="anthropic-messages">Anthropic 兼容（messages）</option>
+      </select>
+      <label class="field-label">API Key（可留空）</label>
+      <input id="customKey" class="login-input" type="password" placeholder="可选">
+      <label class="field-label">模型 ID（逗号或换行分隔）</label>
+      <textarea id="customModels" class="login-input" rows="2" placeholder="model-a, model-b" autocapitalize="off" spellcheck="false"></textarea>
+      <label class="field-label">上下文窗口（可选）</label>
+      <input id="customCtx" class="login-input" type="number" placeholder="128000">
+      <button id="customSave" class="primary-btn">保存并连接</button>
+      <div id="customError" class="auth-status"></div>
+    </div>
+  </div>
+
+  <div id="sessionScrim" class="hidden"></div>
+  <div id="sessionSheet" class="hidden">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">历史会话</div>
+      <button id="sessionClose" class="icon-btn">✕</button>
+    </div>
+    <input id="sessionSearch" class="session-search" placeholder="搜索会话" autocomplete="off" spellcheck="false">
+    <div id="sessionList"></div>
+  </div>
+
+  <div id="extScrim" class="hidden"></div>
+  <div id="extSheet" class="hidden">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">扩展</div>
+      <button id="extClose" class="icon-btn">✕</button>
+    </div>
+    <div id="extBody" class="ext-body"></div>
+    <div class="ext-acts">
+      <button id="extMcp" class="set-btn">编辑 MCP 配置</button>
+      <button id="extInstall" class="set-btn primary">在终端安装</button>
+    </div>
+  </div>
+
+  <div id="lineageScrim" class="hidden"></div>
+  <div id="lineageSheet" class="hidden">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">脉络</div>
+      <button id="lineageClose" class="icon-btn">✕</button>
+    </div>
+    <div id="lineageList" class="lineage-list"></div>
+  </div>
+
+  <div id="schedScrim" class="hidden"></div>
+  <div id="schedSheet" class="hidden">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">定时任务</div>
+      <button id="schedClose" class="icon-btn">✕</button>
+    </div>
+    <div class="sched-form">
+      <input id="schedTime" type="time" class="sched-time" value="09:00">
+      <input id="schedPrompt" class="sched-prompt" placeholder="到点后发给 Pi 的话" autocomplete="off">
+      <button id="schedAdd" class="set-btn primary">添加</button>
+    </div>
+    <div class="sched-hint">应用打开时按本机时间触发；到点时如果 Pi 正在跑，会在结束后再发。</div>
+    <div id="schedList" class="sched-list"></div>
+  </div>
+
+  <div id="extuiScrim" class="hidden"></div>
+  <div id="extuiSheet" class="hidden">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head"><div class="sheet-title" id="extuiTitle">确认</div></div>
+    <div id="extuiMessage" class="extui-message"></div>
+    <div id="extuiOptions" class="extui-options"></div>
+    <div class="extui-acts">
+      <button id="extuiDeny" class="set-btn">拒绝</button>
+      <button id="extuiAllow" class="set-btn primary">允许</button>
+    </div>
+  </div>
+
+  <div id="usageScrim" class="hidden"></div>
+  <div id="usageSheet" class="hidden">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">用量</div>
+      <button id="usageRefresh" class="chip">刷新</button>
+      <button id="usageClose" class="icon-btn">✕</button>
+    </div>
+    <div id="usageBody" class="usage-body"></div>
+  </div>
+
+  <div id="bookmarkScrim" class="hidden"></div>
+  <div id="bookmarkSheet" class="hidden">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">书签</div>
+      <button id="bookmarkClose" class="icon-btn">✕</button>
+    </div>
+    <div id="bookmarkList" class="bookmark-list"></div>
+  </div>
+
+  <div id="projectScrim" class="hidden"></div>
+  <div id="projectSheet" class="hidden">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">项目</div>
+      <button id="projectClose" class="icon-btn">✕</button>
+    </div>
+    <div id="projectList" class="project-list"></div>
+    <div class="project-hint">项目是工作区里的子文件夹。切换后 Pi 和终端都会在这个目录里工作。</div>
+  </div>
+
+  <div id="configScrim" class="hidden"></div>
+  <div id="configSheet" class="hidden">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title" id="configTitle">Pi 配置</div>
+      <button id="configSave" class="chip">保存</button>
+      <button id="configClose" class="icon-btn">✕</button>
+    </div>
+    <div class="config-hint" id="configHint"></div>
+    <textarea id="configText" class="config-text" spellcheck="false"></textarea>
+  </div>
+
+  <div id="plusScrim" class="hidden"></div>
+  <div id="plusSheet" class="hidden">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">更多</div>
+      <button id="plusClose" class="icon-btn">✕</button>
+    </div>
+    <div class="plus-grid">
+      <button class="plus-tile" id="plusAttach"><span>📎</span>附加文件</button>
+      <button class="plus-tile" id="plusCamera"><span>📷</span>拍照</button>
+      <button class="plus-tile" id="plusShot"><span>▣</span>截屏</button>
+      <button class="plus-tile" id="plusBrowse"><span>📁</span>浏览文件</button>
+    </div>
+    <div class="plus-list">
+      <button class="plus-row" id="plusModel"><span>☷</span>模型与思考强度<b id="plusModelVal"></b></button>
+      <button class="plus-row" id="plusNew"><span>＋</span>新建会话</button>
+      <button class="plus-row" data-cmd="/context"><span>◷</span>上下文占用<b>/context</b></button>
+      <button class="plus-row" data-cmd="/compact"><span>⇲</span>压缩上下文<b>/compact</b></button>
+      <button class="plus-row" data-cmd="/cost"><span>$</span>花费<b>/cost</b></button>
+      <button class="plus-row" data-cmd="/usage"><span>▥</span>用量<b>/usage</b></button>
+      <button class="plus-row" data-cmd="/config"><span>☀</span>配置<b>/config</b></button>
+      <button class="plus-row" data-cmd="/mcp"><span>⛓</span>MCP 服务器<b>/mcp</b></button>
+      <button class="plus-row" data-cmd="/agents"><span>♙</span>子代理<b>/agents</b></button>
+      <button class="plus-row" id="plusCaps"><span>⚡</span>能力</button>
+    </div>
+  </div>
+
+  <div id="settingsScrim" class="hidden"></div>
+  <div id="settingsSheet" class="hidden">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">设置</div>
+      <button id="settingsClose" class="icon-btn">✕</button>
+    </div>
+    <div class="settings-body">
+      <div class="set-row"><span>工具确认</span><span class="set-acts"><button class="set-btn" id="approveTools">开</button></span></div>
+      <div class="set-row"><span>主题</span><span class="set-acts"><button class="set-btn" id="themeLight">浅色</button><button class="set-btn" id="themeDark">深色</button></span></div>
+      <div class="set-row"><span>当前模型</span><span id="setModel" class="set-val">—</span></div>
+      <div class="set-row"><span>接口</span><button id="setProvider" class="set-btn">管理接口与 Key</button></div>
+      <div class="set-row"><span>工作区</span><span id="setWorkspace" class="set-val mono"></span></div>
+      <div class="set-row"><span>聊天字号</span><span class="set-acts"><button class="set-btn" id="fontMinus">A−</button><span id="setFont" class="set-val">15</span><button class="set-btn" id="fontPlus">A+</button></span></div>
+      <div class="set-row"><span>当前对话</span><button id="setNewSession" class="set-btn">新会话</button></div>
+      <div class="set-row"><span>关于</span><span class="set-val">Pi Desktop 0.9.0</span></div>
+      <div class="set-note">Pi 1.9.1 官方运行时 · 本地执行，不上传文件</div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+</div>
+
+<script src="xterm.js"></script>
+<script src="addon-fit.js"></script>
+<script src="marked.js"></script>
+<script src="purify.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+build/
+assets/usr.zip
+*.apk
+removed-gateway/
+__pycache__/
+.DS_Store
+*.idsig
+node_modules/
