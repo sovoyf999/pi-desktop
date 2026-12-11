@@ -1,4 +1,4 @@
-#!/data/user/0/cc.codroid/files/usr/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
 node tools/verify-ui.mjs

@@ -2,7 +2,7 @@
 // Catches broken selectors, missing sheets, brand regressions and JS exceptions before packaging.
 import fs from "node:fs";
 import path from "node:path";
-import { JSDOM } from "/data/user/0/cc.codroid/files/home/workspace/node_modules/jsdom/lib/api.js";
+import { JSDOM } from "jsdom";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const html = fs.readFileSync(path.join(root, "assets/index.html"), "utf8").replace(/<script src="[^"]+"><\/script>/g, "");

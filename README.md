@@ -1,85 +1,156 @@
-# Pi Desktop（Android）
+# Pi Desktop
 
-把 Pi（https://pi.dev，终端编码 agent）做成一个安卓 APK：应用自带 Node、Pi、bash、git、curl、jq
-和依赖库，在应用私有目录本地运行，不依赖 Termux / cccodroid / 电脑。
+<img src="res/drawable/icon.png" width="96" align="right" alt="Pi Desktop icon">
 
-当前版本：**0.9.0**（versionCode 16）。APK 约 222 MB，运行时解压后约 200 MB。
+**An Android client that runs the official [Pi](https://pi.dev) coding agent locally.**
 
-## 架构
+Pi Desktop bundles Node, Pi, bash, git, curl and jq into one APK. The agent reads and writes files,
+runs commands and keeps its sessions on the device; nothing is executed on a remote IDE server.
+The UI is our own Android/WebView implementation. cccodroid's layout is a design reference — this is
+**not** a cccodroid gateway fork and does not ship cccodroid's web app.
+
+[简体中文](README.zh-CN.md)
+
+[![Release](https://img.shields.io/github/v/release/sovoyf999/pi-desktop?label=release)](https://github.com/sovoyf999/pi-desktop/releases/latest)
+[![License](https://img.shields.io/github/license/sovoyf999/pi-desktop)](LICENSE)
+![Android 8+](https://img.shields.io/badge/Android-8%2B%20arm64-3ddc84)
+![Pi 1.9.1](https://img.shields.io/badge/Pi-1.9.1-111111)
+
+## Download
+
+Get the latest APK from [Releases](https://github.com/sovoyf999/pi-desktop/releases/latest).
+
+- Package: `dev.pidesktop`
+- Version: `0.9.0` (versionCode 16)
+- minSdk 26, targetSdk 28, arm64-v8a
+- Debug-signed sideload build; not on Google Play
+- APK ≈ 222 MB. On first launch it extracts ≈ 200 MB of runtime into app-private storage and shows progress.
+
+After installing, open **Settings → Providers** and add an API key or a custom OpenAI/Anthropic-compatible
+endpoint, or use Pi's account login from the login sheet.
+
+## Features
+
+| Area | What you get |
+| --- | --- |
+| Chat | Streaming text, thinking blocks, tool cards, Markdown, image attachments, generic file import (`@path`) |
+| Sessions | New / switch / rename / delete / search / share; session history survives app restarts |
+| Login | Pi OAuth, Anthropic/OpenAI API keys, custom OpenAI / Anthropic-compatible endpoints |
+| Models | Model list, thinking level, context usage, cost |
+| Tool safety | A Pi extension asks for confirmation before `bash` / `edit` / `write`; can be disabled |
+| Files | Browse, preview, edit, create files and folders in the workspace |
+| Terminal | Pi TUI and a real bash shell, switchable, both in a PTY |
+| Projects | Switch between subfolders of the workspace; files and terminal follow |
+| Extras | MCP/extensions/skills/prompts listing, `mcp.json` editor, in-app scheduled prompts, lineage timeline, bookmarks that jump back to messages, usage page |
+| Theme | Light/dark, Android status/navigation bars follow; adjustable chat font |
+
+## Architecture
 
 ```
 APK
-├─ MainActivity：全屏 WebView + AndroidBridge（JS 桥）+ 系统对话框/文件选择器/相机
-├─ PiService：前台服务
-│   ├─ RpcSession：node pi --mode rpc，聊天主链路
-│   ├─ Session：PTY 里的 Pi TUI，或 bash -l（Shell 模式）
-│   └─ AuthSession：PTY 里的 pi auth login
-├─ RuntimeInstaller：首次启动把 assets/usr.zip 解到 files/usr（STAMP 变更会重解）
-├─ jni/pty.c：forkpty + execve + TIOCSWINSZ + SIGWINCH
-├─ permission-extension.js：Pi 扩展，bash/edit/write 前经 RPC 请用户确认
-├─ tools/verify-ui.mjs：jsdom UI 门禁
+├─ MainActivity       full-screen WebView + AndroidBridge (files, dialogs, camera, share)
+├─ PiService          foreground service
+│  ├─ RpcSession      node pi --mode rpc (JSONL chat protocol)
+│  ├─ Session         PTY running Pi TUI or bash -l
+│  └─ AuthSession     PTY running pi auth login
+├─ RuntimeInstaller   extracts assets/usr.zip into files/usr (STAMP-gated)
+├─ jni/pty.c          forkpty + execve + TIOCSWINSZ + SIGWINCH
+├─ permission-extension.js
+│                     Pi extension: tool_call → extension_ui_request → app dialog
+├─ tools/verify-ui.mjs, tools/verify-permission.mjs
+│                     reproducible UI / extension gates
 └─ assets/
-   ├─ index.html / app.css / app.js / xterm.js / marked.js / purify.js
-   └─ usr.zip（约 202 MB，存储时不压缩）
+   ├─ index.html, app.css, app.js, xterm.js, marked.js, purify.js
+   └─ usr.zip (not committed; ≈ 202 MB, stored uncompressed)
       ├─ bin/node, bash, rg, fd, git, curl, jq, pi
-      ├─ libexec/git-core（git 子命令）
-      ├─ share/pi/pi-permission.js（工具确认扩展）
+      ├─ libexec/git-core
+      ├─ share/pi/pi-permission.js
       ├─ lib/*.so
       └─ lib/node_modules/@earendil-works/pi-coding-agent
 ```
 
-运行链路：
-- 聊天：WebView ⇄ AndroidBridge ⇄ PiService.RpcSession ⇄ `pi --mode rpc`（JSONL）。
-- 终端：xterm.js ⇄ PTY ⇄ `pi` TUI 或 `bash -l`。
-- 工具确认：Pi `extension_ui_request` ⇄ WebView 确认卡片 ⇄ `extension_ui_response`。
+Chat path: WebView ⇄ AndroidBridge ⇄ `PiService.RpcSession` ⇄ `pi --mode rpc` (JSONL).
+Terminal path: xterm.js ⇄ PTY ⇄ Pi TUI or bash.
+Tool confirmation: Pi `tool_call` ⇄ extension `ctx.ui.confirm` ⇄ `extension_ui_request` ⇄ app sheet ⇄
+`extension_ui_response`.
 
-目录：
-- HOME：`/data/user/0/dev.pidesktop/files/home`
-- 工作区：`files/home/workspace`（项目是它的子目录）
-- Pi 配置：`files/home/.pi/agent`（`auth.json`、`models.json`、`mcp.json`、`extensions/`）
-- 会话：`files/home/.pi/chat-sessions`
-- 书签：`files/home/pi-bookmarks.jsonl`
-- 日志：`files/home/pi-ui.log`、`files/home/pi-rpc.log`
+App-private paths:
 
-## 功能
+- HOME: `files/home`
+- Workspace: `files/home/workspace`
+- Pi config: `files/home/.pi/agent` (`auth.json`, `models.json`, `mcp.json`, `extensions/`)
+- Sessions: `files/home/.pi/chat-sessions`
+- Bookmarks: `files/home/pi-bookmarks.jsonl`
+- Logs: `files/home/pi-ui.log`, `files/home/pi-rpc.log`
 
-- 聊天：流式文字/思考/工具卡片、Markdown、图片附件、通用文件导入（`@path`）
-- 会话：新建/切换/重命名/删除/搜索/分享，消息复制与书签
-- 登录：Pi OAuth、Anthropic/OpenAI 等 API Key、自定义 OpenAI/Anthropic 兼容接口
-- 模型：模型列表、思考强度、上下文用量、花费
-- 文件：浏览/预览/编辑/新建文件与文件夹
-- 终端：Pi TUI 与 bash Shell 两种模式
-- 项目：切换工作区子目录，文件和终端跟随
-- 工具确认：bash/edit/write 前弹确认，可在设置关闭
-- 扩展：查看 MCP/扩展/技能/常用指令，编辑 mcp.json，在 Shell 里 `pi install`
-- 定时任务：应用打开时按本机时间发送提示
-- 主题：浅色/深色，状态栏同步；聊天字号可调
-- 门禁：`node tools/verify-ui.mjs`（jsdom 启动、各面板、品牌残留、扩展确认）
+## Build
 
-## 构建
+The checked-in build is the one used on-device inside **cccodroid's Termux prefix**. It deliberately
+avoids Gradle and the Android SDK: `aapt2`, `d8`, `apksigner`, `clang` and a `framework.jar`-derived
+classpath are taken from the device.
 
-不依赖 Android SDK：编译期用设备自带的 `framework.jar` 转成 classpath。
+Prerequisites:
+
+- Android 8+ arm64 device with the cccodroid toolchain (`PREFIX`, default
+  `/data/user/0/cc.codroid/files/usr`)
+- `node`, `bash`, `git`, `curl`, `jq` in `$PREFIX/bin`
+- Pi installed under `$PREFIX/lib/node_modules/@earendil-works/pi-coding-agent`
+- JDK 21, Python 3.8+, `zip`/`unzip`
+- `tools/make-classpath.sh` output at `$TMPDIR/pidesk-build/framework-api52.jar`
 
 ```sh
-# 1. 生成编译 classpath（只需一次；Android 系统更新后重跑）
+# 1. Generate a compile classpath from the device framework (once per system update)
 tools/make-classpath.sh
 
-# 2. 收集运行时并打 usr.zip（约 202 MB，存储不压缩）
+# 2. Collect the runtime and build assets/usr.zip (≈ 202 MB, stored uncompressed)
 python3 -I stage-runtime.py
 
-# 3. 编译、打包、签名
+# 3. Compile, package and sign
 ./build.sh
-
-# 4. UI 门禁
-node tools/verify-ui.mjs
+# → PiDesktop-0.9.0.apk
 ```
 
-产物：`PiDesktop-0.9.0.apk`，交付副本 `/sdcard/cccodroid/PiDesktop-0.9.0.apk`。
+A standard Android SDK/Gradle build is not included yet; the source layout is plain Java + native JNI
+and can be ported.
 
-## 已知限制
+## Verify
 
-- 首次启动解压约 200 MB 运行时，通常几十秒到一两分钟；升级改 STAMP 会重解。
-- 定时任务只在应用打开时触发；还没接 Android AlarmManager。
-- 截屏按钮提示用系统截图后选图片；相机附件是系统相机返回的缩略图。
-- 工作区在应用私有目录；`/sdcard` 只用于交付 APK。
-- 工具确认不支持“始终允许某个命令”的规则；目前是逐次确认，可在设置整体关闭。
+```sh
+npm install          # jsdom for the UI gate
+npm run verify
+```
+
+`tools/verify-ui.mjs` boots the real `assets/index.html` in jsdom with a stubbed bridge and checks
+the title, brand regressions, settings/plus/scheduler/lineage/usage/bookmarks/extensions panels and
+the tool-confirmation sheet. `tools/verify-permission.mjs` runs a mock OpenAI endpoint through Pi RPC
+and asserts that an allowed `bash` tool executes and a denied one is blocked.
+
+## Privacy and security
+
+- Files, sessions, API keys and logs stay in the app's private storage.
+- No analytics or telemetry is built in. Network access is used only for the provider endpoint you
+  configure, and for explicit package installs you run.
+- The tool-confirmation extension is enabled by default for `bash` / `edit` / `write`; it can be
+  turned off in Settings. It does not implement per-command "always allow" rules yet.
+- The APK is debug-signed for sideloading. Do not treat it as a Play Store release build.
+
+## Limitations
+
+- First launch extracts ≈ 200 MB; runtime updates with a new `STAMP` re-extract.
+- Scheduled prompts only run while the app is open (Android AlarmManager integration is not done).
+- The screenshot tile explains how to attach a system screenshot; the camera tile uses the camera
+  app's returned thumbnail.
+- Workspace is app-private; `/sdcard` is only used to deliver the APK in the development setup.
+- Only arm64-v8a is packaged.
+
+## Third-party
+
+Pi is MIT-licensed. The runtime also contains Node.js, bash, git (GPLv2), curl (MIT), jq (MIT),
+ripgrep, fd and their dependencies. The UI includes xterm.js (MIT), marked (MIT), DOMPurify
+(Apache-2.0 / MPL-2.0) and OFL fonts. See [THIRD-PARTY.md](THIRD-PARTY.md) and the license files
+under `assets/licenses/` and `assets/fonts/`.
+
+## License
+
+Original code in this repository is released under the [MIT License](LICENSE). Bundled third-party
+components keep their own licenses.

@@ -1,11 +1,12 @@
 {
   "name": "pi-desktop",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "version": "0.9.0",
+  "private": true,
+  "description": "Android client that runs the official Pi coding agent locally",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "verify": "bash tools/verify.sh"
   },
-  "keywords": [],
-  "type": "commonjs"
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  }
 }

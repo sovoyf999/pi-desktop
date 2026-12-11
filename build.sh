@@ -1,4 +1,4 @@
-#!/data/user/0/cc.codroid/files/usr/bin/bash
+#!/usr/bin/env bash
 # 不依赖 Android SDK 的 APK 构建脚本：
 # 编译期 classpath 用设备自带 framework.jar 转出来的 jar（由 d2j-dex2jar 生成）。
 set -euo pipefail
