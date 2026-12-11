@@ -22,6 +22,10 @@ const bridge = {
   addBookmark() { return '{"ok":true}'; }, deleteBookmark() { return '{"ok":true}'; },
   importFile() { return '{"ok":true,"path":"x"}'; },
   listPiExtensions() { return '{"extensions":["a.ts"],"skills":[],"prompts":[],"mcp":["m1"]}'; },
+  writePiSkill() { return '{"ok":true}'; },
+  searchSessions() { return '[{"path":"/a.jsonl","name":"a","snippet":"hello","time":1}]'; },
+  listRecentFiles() { return '[{"name":"a.txt","path":"a.txt","size":2,"time":1}]'; },
+  startVoice() {}, stopVoice() {}, setSchedules() {},
   copyText() {}, openUrl() {}, openOAuth() {}, authInput() {}, authCancel() {},
 };
 const dom = new JSDOM(html, {
@@ -46,6 +50,8 @@ must(!!d.getElementById("extuiSheet"), "missing tool confirmation sheet");
 must(!!d.getElementById("schedSheet"), "missing scheduler sheet");
 must(!!d.getElementById("lineageSheet"), "missing lineage sheet");
 must(!!d.getElementById("extSheet"), "missing extensions sheet");
+must(!!d.getElementById("voiceBtn"), "missing voice button");
+must(!!d.getElementById("accessChip"), "missing access chip");
 const click = (id) => d.getElementById(id).click();
 click("drawerSettings");
 must(!d.getElementById("settingsSheet").classList.contains("hidden"), "settings did not open");
@@ -64,7 +70,15 @@ must(!d.getElementById("bookmarkSheet").classList.contains("hidden"), "bookmarks
 click("bookmarkClose");
 click("drawerExt");
 must(!d.getElementById("extSheet").classList.contains("hidden"), "extensions did not open");
+must(!!d.querySelector(".ext-preset"), "extension presets missing");
 click("extClose");
+click("drawerLibrary");
+must(!d.getElementById("librarySheet").classList.contains("hidden"), "library did not open");
+click("libraryClose");
+click("searchBtn");
+must(!d.getElementById("searchSheet").classList.contains("hidden"), "search did not open");
+const si = d.getElementById("searchInput"); si.value = "hello"; si.dispatchEvent(new w.Event("input"));
+click("searchClose");
 w.piRpc(Buffer.from(JSON.stringify({ type: "extension_ui_request", id: "u1", method: "confirm", title: "允许？", message: "echo x" })).toString("base64"));
 must(!d.getElementById("extuiSheet").classList.contains("hidden"), "extension confirmation did not open");
 click("extuiAllow");

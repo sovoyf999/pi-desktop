@@ -63,6 +63,9 @@ public class PiService extends Service implements RuntimeInstaller.Progress {
     private RpcSession rpc;
     private volatile boolean ttyShell;
     private AuthSession auth;
+    private final java.util.ArrayDeque<String> pendingScheduled = new java.util.ArrayDeque<String>();
+    private volatile boolean scheduledFlushRunning;
+    private volatile boolean backgroundRun;
     public static volatile PiService CURRENT;
 
     @Override
@@ -80,6 +83,14 @@ public class PiService extends Service implements RuntimeInstaller.Progress {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ScheduleReceiver.ACTION_RUN.equals(intent.getAction())) {
+            String prompt = intent.getStringExtra("prompt");
+            if (prompt != null && prompt.trim().length() > 0) {
+                synchronized (pendingScheduled) { pendingScheduled.add(prompt); }
+                backgroundRun = true;
+                startRpc();
+            }
+        }
         return START_NOT_STICKY;
     }
 
@@ -256,6 +267,7 @@ public class PiService extends Service implements RuntimeInstaller.Progress {
                 existing.setListener(listener);
                 Listener l = listener;
                 if (l != null) l.onRpcState("running", "");
+                flushScheduled();
                 return;
             }
         }
@@ -422,7 +434,7 @@ public class PiService extends Service implements RuntimeInstaller.Progress {
                 "SSL_CERT_FILE=" + new File(usr, "etc/tls/cert.pem").getAbsolutePath(),
                 "SSL_CERT_DIR=" + new File(usr, "etc/tls/certs").getAbsolutePath(),
                 "OPENSSL_MODULES=" + new File(usr, "lib/ossl-modules").getAbsolutePath(),
-                "PI_APPROVE_TOOLS=" + (getSharedPreferences("pi_settings", MODE_PRIVATE).getBoolean("approve_tools", true) ? "1" : "0"),
+                "PI_APPROVE_TOOLS=" + (!backgroundRun && getSharedPreferences("pi_settings", MODE_PRIVATE).getBoolean("approve_tools", true) ? "1" : "0"),
                 "GIT_EXEC_PATH=" + new File(usr, "libexec/git-core").getAbsolutePath(),
                 "GIT_TEMPLATE_DIR=" + new File(usr, "share/git-core/templates").getAbsolutePath(),
                 "ANDROID_ROOT=" + envOr("ANDROID_ROOT", "/system"),
@@ -460,6 +472,13 @@ public class PiService extends Service implements RuntimeInstaller.Progress {
     }
 
     private void postRpcLine(String line) {
+        if (backgroundRun && line != null && line.contains("\"type\":\"agent_settled\"")) {
+            backgroundRun = false;
+            new Thread(new Runnable() { @Override public void run() {
+                try { Thread.sleep(300); } catch (InterruptedException ignored) {}
+                stopRpc();
+            }}, "pi-scheduled-stop").start();
+        }
         Listener l = listener;
         if (l != null) {
             try {
@@ -520,11 +539,58 @@ public class PiService extends Service implements RuntimeInstaller.Progress {
         if (l != null) l.onRpcState(state, detail);
         if ("running".equals(state)) {
             notifyText("Pi 聊天中");
+            flushScheduled();
         } else if ("exited".equals(state)) {
+            backgroundRun = false;
             notifyText("Pi 聊天已停止");
         } else if ("error".equals(state)) {
+            backgroundRun = false;
             notifyText("Pi 聊天启动失败");
         }
+    }
+
+    private void flushScheduled() {
+        synchronized (pendingScheduled) {
+            if (pendingScheduled.isEmpty() || scheduledFlushRunning) return;
+            scheduledFlushRunning = true;
+        }
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    Thread.sleep(1800);
+                    while (true) {
+                        String prompt;
+                        synchronized (pendingScheduled) {
+                            prompt = pendingScheduled.poll();
+                            if (prompt == null) break;
+                        }
+                        rpcSend("{\"type\":\"prompt\",\"message\":" + quoteJson(prompt) + "}");
+                        Thread.sleep(400);
+                    }
+                } catch (Throwable ignored) {
+                } finally {
+                    scheduledFlushRunning = false;
+                }
+            }
+        }, "pi-scheduled").start();
+    }
+
+    private static String quoteJson(String s) {
+        StringBuilder b = new StringBuilder("\"");
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '\"': b.append("\\\""); break;
+                case '\\': b.append("\\\\"); break;
+                case '\n': b.append("\\n"); break;
+                case '\r': b.append("\\r"); break;
+                case '\t': b.append("\\t"); break;
+                default:
+                    if (c < 0x20) b.append(String.format("\\u%04x", (int) c));
+                    else b.append(c);
+            }
+        }
+        return b.append("\"").toString();
     }
 
     private void createChannel() {

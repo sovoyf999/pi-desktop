@@ -1,6 +1,12 @@
 package dev.pidesktop;
 
 import android.app.Activity;
+import java.util.Locale;
+import android.content.pm.PackageManager;
+import android.speech.SpeechRecognizer;
+import android.speech.RecognizerIntent;
+import android.speech.RecognitionListener;
+import android.Manifest;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -67,8 +73,11 @@ public class MainActivity extends Activity implements PiService.Listener {
     private volatile boolean wantRpc;
     private volatile boolean wantTty;
     private ValueCallback<Uri[]> filePathCallback;
+    private SpeechRecognizer recognizer;
+    private volatile boolean voiceWanted;
     private static final int REQ_PICK_FILE = 1001;
     private static final int REQ_CAMERA = 1002;
+    private static final int REQ_AUDIO = 1003;
 
     private final ServiceConnection conn = new ServiceConnection() {
         @Override
@@ -249,6 +258,65 @@ public class MainActivity extends Activity implements PiService.Listener {
         }
     }
 
+    private void startVoiceRecognition() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    if (recognizer == null) {
+                        recognizer = SpeechRecognizer.createSpeechRecognizer(MainActivity.this);
+                        recognizer.setRecognitionListener(new RecognitionListener() {
+                            @Override public void onReadyForSpeech(Bundle params) {}
+                            @Override public void onBeginningOfSpeech() {}
+                            @Override public void onRmsChanged(float rmsdB) {}
+                            @Override public void onBufferReceived(byte[] buffer) {}
+                            @Override public void onEndOfSpeech() {}
+                            @Override public void onError(int error) {
+                                voiceWanted = false;
+                                js("window.piVoiceError && window.piVoiceError(" + quote("语音识别失败（" + error + "）") + ")");
+                            }
+                            @Override public void onResults(Bundle results) {
+                                voiceWanted = false;
+                                String text = firstResult(results);
+                                js("window.piVoice && window.piVoice(" + quote(text) + ",true)");
+                            }
+                            @Override public void onPartialResults(Bundle partialResults) {
+                                String text = firstResult(partialResults);
+                                if (text.length() > 0) js("window.piVoice && window.piVoice(" + quote(text) + ",false)");
+                            }
+                            @Override public void onEvent(int eventType, Bundle params) {}
+                        });
+                    }
+                    voiceWanted = true;
+                    Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                    i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+                    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag());
+                    recognizer.startListening(i);
+                } catch (Throwable t) {
+                    voiceWanted = false;
+                    toast("语音识别不可用：" + t.getMessage());
+                }
+            }
+        });
+    }
+
+    private static String firstResult(Bundle b) {
+        if (b == null) return "";
+        java.util.ArrayList<String> xs = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        if (xs == null || xs.isEmpty()) return "";
+        return xs.get(0) == null ? "" : xs.get(0);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == REQ_AUDIO) {
+            if (grantResults != null && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) startVoiceRecognition();
+            else toast("没有录音权限");
+            return;
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == REQ_PICK_FILE) {
@@ -281,6 +349,7 @@ public class MainActivity extends Activity implements PiService.Listener {
 
     @Override
     protected void onDestroy() {
+        try { if (recognizer != null) { recognizer.destroy(); recognizer = null; } } catch (Throwable ignored) {}
         super.onDestroy();
         d("onDestroy");
         if (service != null) {
@@ -1148,6 +1217,25 @@ public class MainActivity extends Activity implements PiService.Listener {
         }
 
         @JavascriptInterface
+        public void startVoice() {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_AUDIO);
+                }});
+                return;
+            }
+            startVoiceRecognition();
+        }
+
+        @JavascriptInterface
+        public void stopVoice() {
+            voiceWanted = false;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try { if (recognizer != null) recognizer.stopListening(); } catch (Throwable ignored) {}
+            }});
+        }
+
+        @JavascriptInterface
         public void takePhoto() {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
@@ -1164,6 +1252,20 @@ public class MainActivity extends Activity implements PiService.Listener {
         @JavascriptInterface
         public boolean getApproveTools() {
             return getSharedPreferences("pi_settings", MODE_PRIVATE).getBoolean("approve_tools", true);
+        }
+
+        @JavascriptInterface
+        public void setSchedules(final String json) {
+            try {
+                File dir = new File(getFilesDir(), "home");
+                if (!dir.isDirectory()) dir.mkdirs();
+                File f = new File(dir, "pi-schedules.json");
+                FileOutputStream out = new FileOutputStream(f);
+                try { out.write((json == null ? "[]" : json).getBytes("UTF-8")); } finally { out.close(); }
+                ScheduleReceiver.rescheduleAll(MainActivity.this);
+            } catch (Throwable t) {
+                Log.e("PiDesktop", "setSchedules failed", t);
+            }
         }
 
         @JavascriptInterface
@@ -1214,6 +1316,113 @@ public class MainActivity extends Activity implements PiService.Listener {
             wantRpc = false;
             PiService s = service;
             if (s != null) s.stopRpc();
+        }
+
+        @JavascriptInterface
+        public String listRecentFiles() {
+            try {
+                File root = workspaceRoot();
+                final java.util.List<File> all = new ArrayList<File>();
+                walkFiles(root, all, 0);
+                java.util.Collections.sort(all, new Comparator<File>() {
+                    @Override public int compare(File a, File b) { return Long.compare(b.lastModified(), a.lastModified()); }
+                });
+                String rootPath = root.getCanonicalPath();
+                StringWriter sw = new StringWriter();
+                JsonWriter w = new JsonWriter(sw);
+                w.beginArray();
+                int n = 0;
+                for (File f : all) {
+                    if (n++ >= 120) break;
+                    String rel = f.getCanonicalPath().substring(rootPath.length());
+                    if (rel.startsWith("/")) rel = rel.substring(1);
+                    w.beginObject();
+                    w.name("name").value(f.getName());
+                    w.name("path").value(rel);
+                    w.name("size").value(f.length());
+                    w.name("time").value(f.lastModified());
+                    w.endObject();
+                }
+                w.endArray(); w.close();
+                return sw.toString();
+            } catch (Throwable t) {
+                return "[]";
+            }
+        }
+
+        private void walkFiles(File dir, java.util.List<File> out, int depth) {
+            if (depth > 4 || out.size() > 1200) return;
+            File[] fs = dir.listFiles();
+            if (fs == null) return;
+            for (File f : fs) {
+                if (f == null || f.getName().startsWith(".")) continue;
+                if (f.isDirectory()) walkFiles(f, out, depth + 1);
+                else if (f.isFile() && f.length() <= 50 * 1024 * 1024) out.add(f);
+            }
+        }
+
+        @JavascriptInterface
+        public String searchSessions(final String query) {
+            try {
+                String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+                if (q.length() < 2) return "[]";
+                File dir = new File(getFilesDir(), "home/.pi/chat-sessions");
+                File[] files = dir.listFiles();
+                if (files == null) return "[]";
+                Arrays.sort(files, new Comparator<File>() {
+                    @Override public int compare(File a, File b) { return Long.compare(b.lastModified(), a.lastModified()); }
+                });
+                StringWriter sw = new StringWriter();
+                JsonWriter w = new JsonWriter(sw);
+                w.beginArray();
+                int hits = 0;
+                for (File f : files) {
+                    if (hits >= 40) break;
+                    if (f == null || !f.isFile() || !f.getName().endsWith(".jsonl")) continue;
+                    java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new FileInputStream(f), "UTF-8"));
+                    String line;
+                    int lines = 0;
+                    try {
+                        while ((line = r.readLine()) != null && lines++ < 20000 && hits < 40) {
+                            String low = line.toLowerCase(Locale.ROOT);
+                            int at = low.indexOf(q);
+                            if (at < 0) continue;
+                            int a = Math.max(0, at - 70), b = Math.min(line.length(), at + q.length() + 120);
+                            String snippet = line.substring(a, b).replace("\\n", " ").replace("\\t", " ");
+                            w.beginObject();
+                            w.name("path").value(f.getAbsolutePath());
+                            w.name("name").value(new java.text.SimpleDateFormat("MM-dd HH:mm").format(new java.util.Date(f.lastModified())));
+                            w.name("snippet").value(snippet);
+                            w.name("time").value(f.lastModified());
+                            w.endObject();
+                            hits++;
+                        }
+                    } finally { r.close(); }
+                }
+                w.endArray(); w.close();
+                return sw.toString();
+            } catch (Throwable t) {
+                return "[]";
+            }
+        }
+
+        @JavascriptInterface
+        public String writePiSkill(final String id, final String content) {
+            try {
+                if (id == null || !id.matches("[a-z0-9-]{1,40}")) return fileError("技能名不允许");
+                File dir = new File(getFilesDir(), "home/.pi/agent/skills/" + id);
+                if (!dir.isDirectory() && !dir.mkdirs()) return fileError("无法创建技能目录");
+                File f = new File(dir, "SKILL.md");
+                FileOutputStream out = new FileOutputStream(f);
+                try {
+                    out.write((content == null ? "" : content).getBytes("UTF-8"));
+                } finally {
+                    out.close();
+                }
+                return "{\"ok\":true}";
+            } catch (Throwable t) {
+                return fileError(t.getMessage());
+            }
         }
 
         @JavascriptInterface

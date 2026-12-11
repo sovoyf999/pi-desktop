@@ -21,27 +21,27 @@ The UI is our own Android/WebView implementation. cccodroid's layout is a design
 Get the latest APK from [Releases](https://github.com/sovoyf999/pi-desktop/releases/latest).
 
 - Package: `dev.pidesktop`
-- Version: `0.9.0` (versionCode 16)
+- Version: `1.0.0` (versionCode 17)
 - minSdk 26, targetSdk 28, arm64-v8a
 - Debug-signed sideload build; not on Google Play
 - APK ≈ 222 MB. On first launch it extracts ≈ 200 MB of runtime into app-private storage and shows progress.
 
-After installing, open **Settings → Providers** and add an API key or a custom OpenAI/Anthropic-compatible
+Voice input uses the system speech service and needs microphone permission. After installing, open **Settings → Providers** and add an API key or a custom OpenAI/Anthropic-compatible
 endpoint, or use Pi's account login from the login sheet.
 
 ## Features
 
 | Area | What you get |
 | --- | --- |
-| Chat | Streaming text, thinking blocks, tool cards, Markdown, image attachments, generic file import (`@path`) |
-| Sessions | New / switch / rename / delete / search / share; session history survives app restarts |
+| Chat | Streaming text, thinking blocks, tool cards, Markdown, image attachments, generic file import (`@path`), system voice input |
+| Sessions | New / switch / rename / delete / search / share; cross-session full-text search; history survives restarts |
 | Login | Pi OAuth, Anthropic/OpenAI API keys, custom OpenAI / Anthropic-compatible endpoints |
 | Models | Model list, thinking level, context usage, cost |
 | Tool safety | A Pi extension asks for confirmation before `bash` / `edit` / `write`; can be disabled |
 | Files | Browse, preview, edit, create files and folders in the workspace |
 | Terminal | Pi TUI and a real bash shell, switchable, both in a PTY |
 | Projects | Switch between subfolders of the workspace; files and terminal follow |
-| Extras | MCP/extensions/skills/prompts listing, `mcp.json` editor, in-app scheduled prompts, lineage timeline, bookmarks that jump back to messages, usage page |
+| Extras | MCP/extensions/skills/prompts listing, one-tap built-in skills, `mcp.json` editor, Android scheduled prompts, Library (recent files), lineage timeline, bookmarks that jump back to messages, usage page |
 | Theme | Light/dark, Android status/navigation bars follow; adjustable chat font |
 
 ## Architecture
@@ -107,7 +107,7 @@ python3 -I stage-runtime.py
 
 # 3. Compile, package and sign
 ./build.sh
-# → PiDesktop-0.9.0.apk
+# → PiDesktop-1.0.0.apk
 ```
 
 A standard Android SDK/Gradle build is not included yet; the source layout is plain Java + native JNI
@@ -137,7 +137,7 @@ and asserts that an allowed `bash` tool executes and a denied one is blocked.
 ## Limitations
 
 - First launch extracts ≈ 200 MB; runtime updates with a new `STAMP` re-extract.
-- Scheduled prompts only run while the app is open (Android AlarmManager integration is not done).
+- Scheduled prompts use Android AlarmManager daily and are restored after reboot; battery optimizations may delay them by a few minutes.
 - The screenshot tile explains how to attach a system screenshot; the camera tile uses the camera
   app's returned thumbnail.
 - Workspace is app-private; `/sdcard` is only used to deliver the APK in the development setup.

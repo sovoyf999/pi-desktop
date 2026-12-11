@@ -1092,6 +1092,15 @@
 
   // ---------------- sessions ----------------
   var THEME_KEY = 'pi.theme';
+  function applyAccessChip() {
+    var b = $('accessChip');
+    if (!b) return;
+    var on = true;
+    try { if (bridge && bridge.getApproveTools) on = !!bridge.getApproveTools(); } catch (e) {}
+    b.textContent = '工具确认 ' + (on ? '开' : '关');
+    b.classList.toggle('off', !on);
+  }
+
   function applyTheme(light) {
     document.body.classList.toggle('light', !!light);
     try { localStorage.setItem(THEME_KEY, light ? 'light' : 'dark'); } catch (e) {}
@@ -1130,6 +1139,7 @@
   }
   function saveSchedules(a) {
     try { localStorage.setItem(SCHED_KEY, JSON.stringify(a)); } catch (e) {}
+    try { if (bridge && bridge.setSchedules) bridge.setSchedules(JSON.stringify(a)); } catch (e) {}
   }
   function renderSchedules() {
     var box = $('schedList');
@@ -1180,6 +1190,7 @@
     toast('已添加 ' + time);
   }
   function checkSchedules() {
+    if (bridge && bridge.setSchedules) return;   // Android AlarmManager handles it
     var arr = getSchedules();
     if (!arr.length) return;
     var now = new Date();
@@ -1200,12 +1211,107 @@
   }
   setInterval(checkSchedules, 20000);
 
+  var searchTimer = null;
+  function renderSearchResults(q) {
+    var box = $('searchResults');
+    box.innerHTML = '';
+    if (!q || q.length < 2) {
+      var h = document.createElement('div'); h.className = 'ext-empty'; h.textContent = '输入至少两个字，搜索全部会话正文。'; box.appendChild(h);
+      return;
+    }
+    var arr = [];
+    try { arr = JSON.parse(bridge.searchSessions(q) || '[]'); } catch (e) { arr = []; }
+    if (!arr.length) {
+      var e = document.createElement('div'); e.className = 'ext-empty'; e.textContent = '没有匹配的会话'; box.appendChild(e);
+      return;
+    }
+    arr.forEach(function (r) {
+      var b = document.createElement('button');
+      b.className = 'search-hit';
+      var t = document.createElement('div'); t.className = 'search-snippet'; t.textContent = r.snippet || '';
+      var m = document.createElement('div'); m.className = 'search-meta'; m.textContent = r.name || '';
+      b.appendChild(t); b.appendChild(m);
+      b.addEventListener('click', function () {
+        closeSearch();
+        if (r.path === S.sessionFile) { jumpToBookmark(r.snippet); return; }
+        switchSession(r.path, function () { jumpToBookmark(r.snippet); });
+      });
+      box.appendChild(b);
+    });
+  }
+  function openLibrary() {
+    closeDrawer();
+    var box = $('libraryList');
+    box.innerHTML = '';
+    var arr = [];
+    try { arr = JSON.parse(bridge.listRecentFiles() || '[]'); } catch (e) { arr = []; }
+    if (!arr.length) {
+      var e = document.createElement('div'); e.className = 'ext-empty'; e.textContent = '工作区里还没有文件'; box.appendChild(e);
+    } else arr.forEach(function (f) {
+      var b = document.createElement('button');
+      b.className = 'library-item';
+      var n = document.createElement('span'); n.className = 'library-name'; n.textContent = f.name;
+      var m = document.createElement('span'); m.className = 'library-meta';
+      var sz = Number(f.size) || 0;
+      m.textContent = (sz >= 1048576 ? (sz / 1048576).toFixed(1) + ' MB' : sz >= 1024 ? Math.round(sz / 1024) + ' KB' : sz + ' B');
+      b.appendChild(n); b.appendChild(m);
+      b.addEventListener('click', function () { closeLibrary(); openPreview(f.path); });
+      box.appendChild(b);
+    });
+    $('libraryScrim').classList.remove('hidden');
+    $('librarySheet').classList.remove('hidden');
+  }
+  function closeLibrary() {
+    $('libraryScrim').classList.add('hidden');
+    $('librarySheet').classList.add('hidden');
+  }
+
+  function openSearch() {
+    closeDrawer();
+    $('searchInput').value = '';
+    renderSearchResults('');
+    $('searchScrim').classList.remove('hidden');
+    $('searchSheet').classList.remove('hidden');
+    setTimeout(function () { $('searchInput').focus(); }, 50);
+  }
+  function closeSearch() {
+    $('searchScrim').classList.add('hidden');
+    $('searchSheet').classList.add('hidden');
+  }
+
+  var SKILL_TEMPLATES = [
+    { id: 'code-review', name: '代码审查', desc: '检查改动里的 bug、边界和回归风险',
+      body: '# 代码审查\n\n检查当前项目的改动：优先找真实 bug、边界条件、并发/资源泄漏和回归风险。\n输出按严重程度排序，给出文件、行号和可执行的修复建议；不要为了凑数提风格问题。' },
+    { id: 'data-analysis', name: '数据分析', desc: '读取 CSV/JSON，做清洗、统计和图表建议',
+      body: '# 数据分析\n\n先确认数据文件、字段含义和缺失值，再做清洗与统计。\n给出可复现的命令或脚本；结论要带数字和不确定性，不要编造数据。' },
+    { id: 'doc-writer', name: '文档写作', desc: '把代码/需求整理成结构清晰的中文文档',
+      body: '# 文档写作\n\n先读相关代码和现有文档，再写结构清晰、可直接使用的中文文档。\n保留准确的命令、路径和版本号；不要写空泛的营销话术。' }
+  ];
+  function installSkillTemplate(s) {
+    var content = '---\nname: ' + s.id + '\ndescription: ' + s.desc + '\n---\n\n' + s.body + '\n';
+    var r = {};
+    try { r = JSON.parse(bridge.writePiSkill(s.id, content) || '{}'); } catch (e) {}
+    if (!r.ok) { toast(r.error || '安装失败'); return; }
+    toast('已安装技能「' + s.name + '」，重启 Pi 后生效');
+    restartRpc();
+  }
+
   function openExtensions() {
     closeDrawer();
     var box = $('extBody');
     box.innerHTML = '';
     var d = {};
     try { d = JSON.parse(bridge.listPiExtensions() || '{}'); } catch (e) { d = {}; }
+    var presetTitle = document.createElement('div');
+    presetTitle.className = 'ext-sec'; presetTitle.textContent = '内置技能';
+    box.appendChild(presetTitle);
+    SKILL_TEMPLATES.forEach(function (s) {
+      var b = document.createElement('button');
+      b.className = 'ext-preset';
+      b.textContent = s.name + ' · ' + s.desc;
+      b.addEventListener('click', function () { installSkillTemplate(s); });
+      box.appendChild(b);
+    });
     var sec = function (title, arr, empty) {
       var h = document.createElement('div'); h.className = 'ext-sec'; h.textContent = title;
       box.appendChild(h);
@@ -1482,6 +1588,8 @@
     try {
       if (bridge && bridge.getApproveTools) $('approveTools').textContent = bridge.getApproveTools() ? '开' : '关';
     } catch (e) {}
+    applyAccessChip();
+    saveSchedules(getSchedules());
     applyTheme(currentThemeLight());
     applyChatFont(currentChatFont());
     $('settingsScrim').classList.remove('hidden');
@@ -2015,6 +2123,26 @@
     input.style.height = Math.min(168, input.scrollHeight) + 'px';
   }
 
+  var voiceBase = '', voiceActive = false;
+  function stopVoiceUi() {
+    voiceActive = false;
+    var b = $('voiceBtn');
+    if (b) b.classList.remove('rec');
+  }
+  function toggleVoice() {
+    if (voiceActive) {
+      try { if (bridge && bridge.stopVoice) bridge.stopVoice(); } catch (e) {}
+      stopVoiceUi();
+      return;
+    }
+    voiceBase = input.value;
+    voiceActive = true;
+    var b = $('voiceBtn');
+    if (b) b.classList.add('rec');
+    if (bridge && bridge.startVoice) bridge.startVoice();
+    else { stopVoiceUi(); toast('语音接口未连接'); }
+  }
+
   function renderAttachChips() {
     var box = $('attachChips');
     box.innerHTML = '';
@@ -2140,6 +2268,7 @@
     $('keySave').addEventListener('click', saveKey);
     $('customSave').addEventListener('click', saveCustom);
 
+    $('voiceBtn').addEventListener('click', toggleVoice);
     $('attachBtn').addEventListener('click', openPlus);
     $('configScrim').addEventListener('click', closeConfigEditor);
     $('configClose').addEventListener('click', closeConfigEditor);
@@ -2242,6 +2371,17 @@
     $('drawerLineage').addEventListener('click', openLineage);
     $('lineageScrim').addEventListener('click', closeLineage);
     $('lineageClose').addEventListener('click', closeLineage);
+    $('drawerLibrary').addEventListener('click', openLibrary);
+    $('libraryScrim').addEventListener('click', closeLibrary);
+    $('libraryClose').addEventListener('click', closeLibrary);
+    $('searchBtn').addEventListener('click', openSearch);
+    $('searchScrim').addEventListener('click', closeSearch);
+    $('searchClose').addEventListener('click', closeSearch);
+    $('searchInput').addEventListener('input', function (e) {
+      clearTimeout(searchTimer);
+      var q = e.target.value;
+      searchTimer = setTimeout(function () { renderSearchResults(q); }, 220);
+    });
     $('drawerSched').addEventListener('click', openSchedules);
     $('schedScrim').addEventListener('click', closeSchedules);
     $('schedClose').addEventListener('click', closeSchedules);
@@ -2258,6 +2398,14 @@
       var on = $('approveTools').textContent !== '开';
       try { bridge.setApproveTools(on); } catch (e) {}
       $('approveTools').textContent = on ? '开' : '关';
+      applyAccessChip();
+      toast('工具确认已' + (on ? '打开' : '关闭') + '，下次连接生效');
+    });
+    $('accessChip').addEventListener('click', function () {
+      var on = $('accessChip').textContent.indexOf('开') < 0;
+      try { bridge.setApproveTools(on); } catch (e) {}
+      var s = $('approveTools'); if (s) s.textContent = on ? '开' : '关';
+      applyAccessChip();
       toast('工具确认已' + (on ? '打开' : '关闭') + '，下次连接生效');
     });
     $('usageScrim').addEventListener('click', closeUsage);
@@ -2334,6 +2482,17 @@
 
   window.piFit = function () {
     if (S.mode === 'terminal') fitTerm();
+  };
+
+  window.piVoice = function (text, final) {
+    var t = String(text || '');
+    input.value = voiceBase + (voiceBase && t && !/[\s]$/.test(voiceBase) ? ' ' : '') + t;
+    autoGrow();
+    if (final) { stopVoiceUi(); input.focus(); }
+  };
+  window.piVoiceError = function (msg) {
+    stopVoiceUi();
+    toast(msg || '语音识别失败');
   };
 
   window.piImage = function (b64, mime, name) {
@@ -2445,6 +2604,8 @@
     try {
       if (bridge && bridge.getApproveTools) $('approveTools').textContent = bridge.getApproveTools() ? '开' : '关';
     } catch (e) {}
+    applyAccessChip();
+    saveSchedules(getSchedules());
     applyTheme(currentThemeLight());
     applyChatFont(currentChatFont());
     try { bridge.ready(80, 24); } catch (e) { }

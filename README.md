@@ -20,10 +20,10 @@ APK 里自带 Node、Pi、bash、git、curl、jq，agent 在应用私有目录�
 从 [Releases](https://github.com/sovoyf999/pi-desktop/releases/latest) 下载最新 APK。
 
 - 包名：`dev.pidesktop`
-- 版本：`0.9.0`（versionCode 16）
+- 版本：`1.0.0`（versionCode 17）
 - minSdk 26，targetSdk 28，arm64-v8a
 - 调试签名、侧载版本，没有上架 Google Play
-- APK 约 222 MB；首次启动会在应用私有目录展开约 200 MB 运行时，界面会显示进度。
+- APK 约 222 MB；首次启动会在应用私有目录展开约 200 MB 运行时，界面会显示进度。语音输入需要系统语音服务和录音权限。
 
 安装后打开 **设置 → 接口与型号** 填 API Key 或自定义 OpenAI / Anthropic 兼容接口，也可以在登录面板里用
 Pi 的账户登录。
@@ -32,15 +32,15 @@ Pi 的账户登录。
 
 | 模块 | 内容 |
 | --- | --- |
-| 聊天 | 流式文字、思考块、工具卡片、Markdown、图片附件、通用文件导入（`@路径`） |
-| 会话 | 新建 / 切换 / 重命名 / 删除 / 搜索 / 分享；重启应用后历史还在 |
+| 聊天 | 流式文字、思考块、工具卡片、Markdown、图片附件、通用文件导入（`@路径`）、系统语音输入 |
+| 会话 | 新建 / 切换 / 重命名 / 删除 / 搜索 / 分享；跨会话全文搜索；重启应用后历史还在 |
 | 登录 | Pi OAuth、Anthropic/OpenAI API Key、自定义 OpenAI / Anthropic 兼容接口 |
 | 模型 | 模型列表、思考强度、上下文占用、花费 |
 | 工具安全 | Pi 扩展在 `bash` / `edit` / `write` 前弹确认；可在设置里关闭 |
 | 文件 | 浏览、预览、编辑、新建文件/文件夹 |
 | 终端 | Pi TUI 和真正的 bash，两种模式可切换，都跑在 PTY 里 |
 | 项目 | 切换工作区子目录，文件和终端跟着走 |
-| 其他 | MCP/扩展/技能/常用指令列表、`mcp.json` 编辑、应用内定时任务、脉络时间线、书签跳回消息、用量页 |
+| 其他 | MCP/扩展/技能/常用指令列表、内置技能一键安装、`mcp.json` 编辑、Android 定时任务、库（最近文件）、脉络时间线、书签跳回消息、用量页 |
 | 主题 | 浅色/深色，Android 状态栏/导航栏同步；聊天字号可调 |
 
 ## 架构
@@ -105,7 +105,7 @@ python3 -I stage-runtime.py
 
 # 3. 编译、打包、签名
 ./build.sh
-# → PiDesktop-0.9.0.apk
+# → PiDesktop-1.0.0.apk
 ```
 
 目前还没有标准的 Gradle / Android SDK 构建；源码是普通 Java + JNI，可以自行移植。
@@ -131,7 +131,7 @@ npm run verify
 ## 限制
 
 - 首次启动展开约 200 MB；`STAMP` 变化后会重新展开。
-- 定时任务只在应用打开时触发（还没接 Android AlarmManager）。
+- 定时任务用 Android AlarmManager 每日触发，重启手机后会自动恢复；系统省电策略可能把它推迟几分钟。
 - 截屏按钮提示用系统截图后选图片；相机附件是系统相机返回的缩略图。
 - 工作区在应用私有目录；`/sdcard` 只在开发时用来放 APK。
 - 只打包了 arm64-v8a。

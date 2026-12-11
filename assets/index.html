@@ -17,6 +17,7 @@
       <div id="subtitle">workspace</div>
     </div>
     <div class="top-actions">
+      <button id="searchBtn" class="icon-btn" title="搜索">🔍</button>
       <button id="filesBtn" class="icon-btn" title="文件">📁</button>
       <button id="termBtn" class="icon-btn" title="终端">⌘</button>
       <button id="modelBtn" class="chip">模型</button>
@@ -46,10 +47,12 @@
       <span id="statusText">正在连接 Pi…</span>
       <span id="ctxUsage"></span>
       <span id="modelName"></span>
+      <button id="accessChip" class="access-chip">工具确认 开</button>
     </div>
     <div id="attachChips" class="hidden"></div>
     <div id="composer">
-      <button id="attachBtn" class="composer-attach" title="附加图片">＋</button>
+      <button id="attachBtn" class="composer-attach" title="更多">＋</button>
+      <button id="voiceBtn" class="composer-attach" title="语音输入">🎙</button>
       <textarea id="input" rows="1" placeholder="给 Pi 派个活…" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
       <button id="sendBtn" class="send" title="发送" disabled>↑</button>
     </div>
@@ -110,7 +113,7 @@
       <div class="small-logo">π</div>
       <div class="drawer-head-txt">
         <div class="drawer-title">Pi</div>
-        <div class="drawer-sub">本地运行 · v0.9.0</div>
+        <div class="drawer-sub">本地运行 · v1.0.0</div>
       </div>
       <button class="icon-btn drawer-close" id="drawerClose" aria-label="收起">‹</button>
     </div>
@@ -120,6 +123,7 @@
       <button class="drawer-item" id="drawerProjects"><span class="di">🗂</span>项目</button>
       <button class="drawer-item" id="drawerLineage"><span class="di">🕸</span>脉络</button>
       <button class="drawer-item" id="drawerFiles"><span class="di">📁</span>工作区文件</button>
+      <button class="drawer-item" id="drawerLibrary"><span class="di">📚</span>库</button>
       <button class="drawer-item" id="drawerTerm"><span class="di">⌨</span>终端</button>
       <button class="drawer-item" id="drawerModel"><span class="di">⚙</span>模型</button>
       <button class="drawer-item" id="drawerCaps"><span class="di">⚡</span>能力</button>
@@ -232,6 +236,27 @@
     </div>
     <input id="sessionSearch" class="session-search" placeholder="搜索会话" autocomplete="off" spellcheck="false">
     <div id="sessionList"></div>
+  </div>
+
+  <div id="libraryScrim" class="hidden"></div>
+  <div id="librarySheet" class="hidden">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">库</div>
+      <button id="libraryClose" class="icon-btn">✕</button>
+    </div>
+    <div id="libraryList" class="library-list"></div>
+  </div>
+
+  <div id="searchScrim" class="hidden"></div>
+  <div id="searchSheet" class="hidden">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">搜索</div>
+      <button id="searchClose" class="icon-btn">✕</button>
+    </div>
+    <input id="searchInput" class="session-search" placeholder="搜索全部会话…" autocomplete="off" spellcheck="false">
+    <div id="searchResults" class="search-results"></div>
   </div>
 
   <div id="extScrim" class="hidden"></div>
@@ -372,7 +397,7 @@
       <div class="set-row"><span>工作区</span><span id="setWorkspace" class="set-val mono"></span></div>
       <div class="set-row"><span>聊天字号</span><span class="set-acts"><button class="set-btn" id="fontMinus">A−</button><span id="setFont" class="set-val">15</span><button class="set-btn" id="fontPlus">A+</button></span></div>
       <div class="set-row"><span>当前对话</span><button id="setNewSession" class="set-btn">新会话</button></div>
-      <div class="set-row"><span>关于</span><span class="set-val">Pi Desktop 0.9.0</span></div>
+      <div class="set-row"><span>关于</span><span class="set-val">Pi Desktop 1.0.0</span></div>
       <div class="set-note">Pi 1.9.1 官方运行时 · 本地执行，不上传文件</div>
     </div>
   </div>

@@ -16,7 +16,7 @@ export default function (pi) {
     else {
       try { detail = JSON.stringify(input); } catch { detail = String(input); }
     }
-    const ok = await ctx.ui.confirm("允许 Pi 使用「" + name + "」？", String(detail).slice(0, 800));
+    const ok = await ctx.ui.confirm("允许 Pi 使用「" + name + "」？", String(detail).slice(0, 800), { timeout: 120000 });
     if (!ok) return { block: true, reason: "用户在 Pi Desktop 里拒绝了这次工具调用" };
   });
 }
