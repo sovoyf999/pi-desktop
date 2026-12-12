@@ -6,8 +6,8 @@
 
 Pi Desktop bundles Node, Pi, bash, git, curl and jq into one APK. The agent reads and writes files,
 runs commands and keeps its sessions on the device; nothing is executed on a remote IDE server.
-The UI is our own Android/WebView implementation. cccodroid's layout is a design reference — this is
-**not** a cccodroid gateway fork and does not ship cccodroid's web app.
+The UI is our own Android/WebView + native Compose implementation; the bottom dock and appearance panel
+use the official liquid-glass material library.
 
 [简体中文](README.md)
 
@@ -21,12 +21,12 @@ The UI is our own Android/WebView implementation. cccodroid's layout is a design
 Get the latest APK from [Releases](https://github.com/sovoyf999/pi-desktop/releases/latest).
 
 - Package: `dev.pidesktop`
-- Version: `1.1.1` (versionCode 19)
+- Version: `1.0beta` (versionCode 68)
 - minSdk 26, targetSdk 28, arm64-v8a
 - Debug-signed sideload build; not on Google Play
-- APK ≈ 222 MB. On first launch it extracts ≈ 200 MB of runtime into app-private storage and shows progress.
+- APK ≈ 142 MB. On first launch it extracts ≈ 330 MB of runtime into app-private storage and shows progress.
 
-Voice input uses the system speech service and needs microphone permission. After installing, open **Settings → Providers** and add an API key or a custom OpenAI/Anthropic-compatible
+Voice input uses the system speech service and needs microphone permission. After installing, open **Settings → Providers** and add an API key or a custom compatible
 endpoint, or use Pi's account login from the login sheet.
 
 ## Features
@@ -35,7 +35,7 @@ endpoint, or use Pi's account login from the login sheet.
 | --- | --- |
 | Chat | Streaming text, thinking blocks, tool cards, Markdown, image attachments, generic file import (`@path`), system voice input |
 | Sessions | New / switch / rename / delete / search / share; cross-session full-text search; history survives restarts |
-| Login | Pi OAuth, Anthropic/OpenAI API keys, custom OpenAI / Anthropic-compatible endpoints |
+| Login | Pi OAuth, API keys, custom compatible endpoints |
 | Models | Model list, thinking level, context usage, cost |
 | Tool safety | Master switch plus per-tool confirmation for bash/edit/write; one-tap “allow all” / “confirm all” |
 | Files | Browse, preview, edit, create files and folders in the workspace |
@@ -85,13 +85,13 @@ App-private paths:
 
 ## Build
 
-The checked-in build is the one used on-device inside **cccodroid's Termux prefix**. It deliberately
+The checked-in build targets an on-device toolchain. It deliberately
 avoids Gradle and the Android SDK: `aapt2`, `d8`, `apksigner`, `clang` and a `framework.jar`-derived
 classpath are taken from the device.
 
 Prerequisites:
 
-- Android 8+ arm64 device with the cccodroid toolchain (`PREFIX`, default
+- Android 8+ arm64 device with an on-device toolchain (`PREFIX`, default
   `/data/user/0/cc.codroid/files/usr`)
 - `node`, `bash`, `git`, `curl`, `jq` in `$PREFIX/bin`
 - Pi installed under `$PREFIX/lib/node_modules/@earendil-works/pi-coding-agent`
@@ -107,7 +107,7 @@ python3 -I stage-runtime.py
 
 # 3. Compile, package and sign
 ./build.sh
-# → PiDesktop-1.1.1.apk
+# → PiDesktop-1.0beta.apk
 ```
 
 A standard Android SDK/Gradle build is not included yet; the source layout is plain Java + native JNI
@@ -122,7 +122,7 @@ npm run verify
 
 `tools/verify-ui.mjs` boots the real `assets/index.html` in jsdom with a stubbed bridge and checks
 the title, brand regressions, settings/plus/scheduler/lineage/usage/bookmarks/extensions panels and
-the tool-confirmation sheet. `tools/verify-permission.mjs` runs a mock OpenAI endpoint through Pi RPC
+the tool-confirmation sheet. `tools/verify-permission.mjs` runs a mock model endpoint through Pi RPC
 and asserts that an allowed `bash` tool executes and a denied one is blocked.
 
 ## Privacy and security
@@ -136,7 +136,7 @@ and asserts that an allowed `bash` tool executes and a denied one is blocked.
 
 ## Limitations
 
-- First launch extracts ≈ 200 MB; runtime updates with a new `STAMP` re-extract.
+- First launch extracts ≈ 330 MB; runtime updates with a new `STAMP` re-extract.
 - Scheduled prompts use Android AlarmManager daily and are restored after reboot; battery optimizations may delay them by a few minutes.
 - The screenshot tile explains how to attach a system screenshot; the camera tile uses the camera
   app's returned thumbnail.
