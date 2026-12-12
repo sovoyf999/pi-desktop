@@ -471,7 +471,7 @@
     var mh = document.createElement('div');
     mh.className = 'ms-parallel-head';
     mh.style.marginTop = '12px';
-    mh.innerHTML = '<span>多 Agent 模式</span><small>同一句话同时派给多个空闲会话</small>';
+    mh.innerHTML = '<span>子代理模式</span><small>同一句话同时派给多个空闲会话</small>';
     var mc = document.createElement('div');
     mc.className = 'ms-parallel-chips';
     ['off', 'on'].forEach(function (k) {
@@ -482,7 +482,7 @@
       b.addEventListener('click', function () {
         try { localStorage.setItem('pi.multiAgent', k === 'on' ? '1' : '0'); } catch (e) {}
         paintMulti(mc, k === 'on');
-        try { if (window.piSettingsBridge && window.piSettingsBridge.toast) window.piSettingsBridge.toast('多 Agent 模式：' + (k === 'on' ? '开' : '关')); } catch (e) {}
+        try { if (window.piSettingsBridge && window.piSettingsBridge.toast) window.piSettingsBridge.toast('子代理模式：' + (k === 'on' ? '开' : '关')); } catch (e) {}
       });
       mc.appendChild(b);
     });

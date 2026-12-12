@@ -192,7 +192,7 @@
   }
 
   var SLOT_CSS = [
-    '.pi-slot-bar{display:flex;align-items:center;gap:6px;width:100%;max-width:820px;margin:0 auto;padding:5px 12px 1px;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}',
+    '.pi-slot-bar{display:flex;flex:0 0 auto;min-height:34px;align-items:center;gap:6px;width:100%;max-width:820px;margin:0 auto;padding:4px 12px;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}',
     '.pi-slot-bar::-webkit-scrollbar{display:none}',
     '.pi-slot-chips{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0}',
     '.pi-slot-chip{-webkit-appearance:none;appearance:none;flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:999px;border:.5px solid rgba(127,127,127,.28);background:transparent;color:var(--fg2,#8a8f98);font-family:var(--sans,sans-serif);font-size:11.5px;line-height:1;white-space:nowrap;-webkit-tap-highlight-color:transparent}',
@@ -351,6 +351,7 @@
     if (!input.value) loadDraft();
     var hasMsg = !!(slots[i].container && slots[i].container.querySelector('.msg, .login-card, .notice'));
     setEmptyVisible(!hasMsg);
+    resetScrollAnchor();
     scrollBottom(true);
     renderSlotChips();
     if (!slots[i].rpcRunning) ensureSlotStarted(i);
@@ -631,10 +632,17 @@
   }
 
   function nearBottom() {
-    return chatScroll.scrollHeight - chatScroll.scrollTop - chatScroll.clientHeight < 120;
+    // Keep this small: a large threshold makes streaming output yank the chat
+    // back down while the user is trying to read the last screen, which reads
+    // as the view "bobbing". The composer overlay is handled by padding, not
+    // by an aggressive follow window.
+    return chatScroll.scrollHeight - chatScroll.scrollTop - chatScroll.clientHeight < 80;
   }
 
   var scrollRafId = 0;
+  var scrollHeightSeen = 0;
+  function resetScrollAnchor() { scrollHeightSeen = 0; }
+
   function scrollBottom(force) {
     // 后台会话的流式输出不能把当前可见会话滚走
     if (!isVisibleSlot()) return;
@@ -643,7 +651,11 @@
     if (!force && !nearBottom()) return;
     scrollRafId = requestAnimationFrame(function () {
       scrollRafId = 0;
-      chatScroll.scrollTop = chatScroll.scrollHeight;
+      var h = chatScroll.scrollHeight;
+      // Markdown 流式重绘会短暂缩短内容；跟着缩短往上跳正是“上下鬼畜”的来源。
+      if (!force && h < scrollHeightSeen - 1) return;
+      scrollHeightSeen = h;
+      chatScroll.scrollTop = h;
     });
   }
 
@@ -1160,7 +1172,8 @@
       setEmptyVisible(true);
     }
     if (S.models.length === 0) addLoginCard();
-    scrollBottom();
+    resetScrollAnchor();
+    scrollBottom(true);
   }
 
   // ---------------- streaming assistant ----------------
@@ -2437,16 +2450,19 @@
     return false;
   }
   var composerRectRaf = 0;
+  // The HTML composer paints its own live glass; the native layer is retired.
+  // Reporting the rect on every keystroke only forced Compose recompositions.
+  var NATIVE_COMPOSER_GLASS = false;
   function reportComposerRect() {
     composerRectRaf = 0;
+    if (!NATIVE_COMPOSER_GLASS) return;
     try {
       var el = $('composer');
       if (!el || !bridge || !bridge.composerRect) return;
       var r = el.getBoundingClientRect();
       var cs = getComputedStyle(el);
       var radius = parseFloat(cs.borderTopLeftRadius) || 18;
-      var vis = false; // the composer now paints its own live glass (backdrop-filter)
-      bridge.composerRect(r.left, r.top, r.width, r.height, radius, vis);
+      bridge.composerRect(r.left, r.top, r.width, r.height, radius, true);
     } catch (e) {}
   }
   function scheduleComposerRect() {
@@ -4164,18 +4180,29 @@
     if (document.body.classList.contains('settings-picker-open')) return true;
     return false;
   }
+  var kbdLatched = false;
   function keyboardOpen() {
     try {
       var vv = window.visualViewport;
       if (!vv) return false;
-      return (window.innerHeight - vv.height) > 140;
+      var gap = window.innerHeight - vv.height - (vv.offsetTop || 0);
+      // 键盘弹出/收起是动画过程，单阈值会让输入框在 86px 与 6px 之间来回跳。
+      // 开：>150px 才认定；关：<64px 才解除。
+      if (gap > 150) kbdLatched = true;
+      else if (gap < 64) kbdLatched = false;
+      return kbdLatched;
     } catch (e) { return false; }
   }
+  var dockSig = '';
   function syncNativeDock() {
     var kbd = keyboardOpen();
+    var modal = nativeModalOpen();
+    var sig = (kbd ? '1' : '0') + (modal ? '1' : '0');
+    if (sig === dockSig) return;
+    dockSig = sig;
     try { document.body.classList.toggle('kbd-open', kbd); } catch (e) {}
-    nativeDockVisible(!nativeModalOpen() && !kbd);
-    scheduleComposerRect();
+    nativeDockVisible(!modal && !kbd);
+    syncChatPadding();
   }
   function installNativeDockWatch() {
     if (!document.body || !window.MutationObserver) return;
@@ -4186,16 +4213,17 @@
         timer = setTimeout(syncNativeDock, 60);
       }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
     } catch (e) {}
-    var scrollTimer = 0, scrollLast = 0;
+    var scrollTimer = 0;
     function refreshGlassBands() {
       try { if (bridge && bridge.dockRefresh) bridge.dockRefresh(); } catch (e) {}
-      try { if (bridge && bridge.composerRefresh) bridge.composerRefresh(); } catch (e) {}
     }
-    document.addEventListener('scroll', function () {
-      var now = Date.now();
-      if (now - scrollLast > 280) { scrollLast = now; refreshGlassBands(); }
+    document.addEventListener('scroll', function (e) {
+      // 只有聊天主列表滚动才值得重拍底栏背景；textarea / statusLine 的滚动
+      // 事件以前也会触发整张 WebView 抓图，这是输入时掉帧的主要来源之一。
+      var t = e.target;
+      if (t !== chatScroll && t !== document) return;
       clearTimeout(scrollTimer);
-      scrollTimer = setTimeout(refreshGlassBands, 180);
+      scrollTimer = setTimeout(refreshGlassBands, 200);
     }, true);
     try {
       if (window.visualViewport) {
@@ -5032,9 +5060,26 @@
   }
 
   // ---------------- send ----------------
+  var chatPadSig = '';
+  function syncChatPadding() {
+    try {
+      var cw = $('composerWrap');
+      if (!cw) return;
+      var h = cw.getBoundingClientRect().height || 100;
+      var bottom = document.body.classList.contains('kbd-open') ? 8 : 86;
+      var sig = Math.round(h) + ':' + bottom;
+      if (sig === chatPadSig) return;
+      chatPadSig = sig;
+      // 24px breathing room keeps the last copy/bookmark row above the pill
+      // even after the textarea grows to several lines.
+      document.documentElement.style.setProperty('--chat-pad', Math.round(h + bottom + 24) + 'px');
+    } catch (e) {}
+  }
+
   function autoGrow() {
     input.style.height = 'auto';
     input.style.height = Math.min(168, input.scrollHeight) + 'px';
+    syncChatPadding();
   }
 
   var voiceBase = '', voiceActive = false;
@@ -5060,7 +5105,7 @@
   function renderAttachChips() {
     var box = $('attachChips');
     box.innerHTML = '';
-    if (!S.images || !S.images.length) { box.classList.add('hidden'); return; }
+    if (!S.images || !S.images.length) { box.classList.add('hidden'); syncChatPadding(); return; }
     box.classList.remove('hidden');
     S.images.forEach(function (img, i) {
       var c = document.createElement('span');
@@ -5072,6 +5117,7 @@
       c.appendChild(x);
       box.appendChild(c);
     });
+    syncChatPadding();
   }
   function addAttachFiles(files) {
     if (!S.images) S.images = [];
@@ -5141,7 +5187,7 @@
     fanSlots.forEach(function (fi) {
       try { sendCmdTo(fi, 'prompt', { message: text }, null); } catch (e) {}
     });
-    if (fanSlots.length) toast('多 Agent：已同时派给 ' + (fanSlots.length + 1) + ' 个会话');
+    if (fanSlots.length) toast('子代理：已同时派给 ' + (fanSlots.length + 1) + ' 个会话');
     sendCmd('prompt', extra, function (r) {
       if (r && !r.success) {
         setSendStop(false);
@@ -5820,18 +5866,18 @@
     applySwipeGesture(swipeGestureEnabled());
     installEdgeBack();
     watchSettingsPicker();
-    watchComposerRect();
+    // watchComposerRect(): retired with the native composer layer.
     syncPageBg();
-    scheduleComposerRect();
     requestAnimationFrame(function () { setDock('chat', false); });
     setTimeout(lgRefreshAll, 300);
     setTimeout(lgRefreshAll, 1200);
     drawAmbientArt();
-    window.addEventListener('resize', function () { setTimeout(drawAmbientArt, 80); lgSchedule(); });
+    window.addEventListener('resize', function () { setTimeout(drawAmbientArt, 80); lgSchedule(); syncChatPadding(); });
     applyAccent(currentAccent());
     applyChatFont(currentChatFont());
     try { applyCompact(localStorage.getItem(COMPACT_KEY) === '1'); } catch (e) {}
     initSlots();
+    syncChatPadding();
     setSendStop(false);
     try { bridge.ready(80, 24); } catch (e) { }
     if (showOnboarding) {
