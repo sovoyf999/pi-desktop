@@ -106,6 +106,7 @@ pi-app/src/main
 
 ```sh
 unzip -p PiDesktop-*.apk assets/usr.zip > pi-app/src/main/assets/usr.zip
+python3 tools/check-runtime-pack.py pi-app/src/main/assets/usr.zip
 ```
 
 签名密钥不入库。本地没有 `pi-app/keystore/debug.keystore` 时 release 产物为未签名包；

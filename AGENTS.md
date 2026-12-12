@@ -90,5 +90,6 @@ unzip -p PiDesktop-*.apk assets/usr.zip > pi-app/src/main/assets/usr.zip
 - [ ] 修复 `PiService.java` 中关闭 `extensions` 开关会顺带卸载 `pi-permission.js` 的逻辑耦合。
 - [ ] 收紧 `PiService.java` 后台定时任务（`backgroundRun`）权限策略，避免静默设置 `PI_APPROVE_TOOLS=0` 全放行。
 - [ ] 为 `MainActivity.renameSession` 和 `RuntimeInstaller.install` 补齐 `getCanonicalPath()` 边界校验。
-- [ ] 把运行时打包脚本（Termux 依赖收集、RPATH 重定位、`usr.zip` 生成）整理进 `tools/`，让 Release 可完全复现。
+- [ ] 把运行时打包脚本（Termux 依赖收集、RPATH 重定位、`usr.zip` 生成）整理进 `tools/`。当前已有
+      `tools/check-runtime-pack.py` 做发布前校验，但生成过程仍依赖设备侧工具链。
 - [ ] 在 `THIRD-PARTY.md` 补全当前 Compose / 玻璃材质依赖与 Python、ffmpeg 等组件清单。

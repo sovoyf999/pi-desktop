@@ -91,6 +91,7 @@ Requires JDK 21 and Android SDK 37. The repository does not carry the ~120 MB lo
 
 ```sh
 unzip -p PiDesktop-*.apk assets/usr.zip > pi-app/src/main/assets/usr.zip
+python3 tools/check-runtime-pack.py pi-app/src/main/assets/usr.zip
 ```
 
 The signing keystore is not committed. Without `pi-app/keystore/debug.keystore` the release build
