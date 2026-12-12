@@ -16,23 +16,34 @@ Pi Desktop code.
 | jq | MIT | https://jqlang.github.io/jq/ |
 | ripgrep | MIT / Unlicense | https://github.com/BurntSushi/ripgrep |
 | fd | MIT / Apache-2.0 | https://github.com/sharkdp/fd |
+| Python 3.14 | PSF-2.0 | https://www.python.org |
+| FFmpeg / ffprobe | LGPL-2.1-or-later (build enables GPL components) | https://ffmpeg.org |
+| SQLite | Public domain | https://sqlite.org |
 | Termux packages and their dependencies | respective upstream licenses | https://termux.dev |
 
-The runtime is assembled from the local Termux/cccodroid toolchain by
-`stage-runtime.py`; it is not vendored in this repository. See the upstream projects for full
-license texts.
+The runtime is assembled from a local Termux/cccodroid toolchain (RPATH-relocated for the app's
+private prefix); it is not vendored in this repository. See the upstream projects for full license
+texts.
 
-## Web UI assets (included in `assets/`)
+## Android app dependencies
+
+| Component | License | Notes |
+| --- | --- | --- |
+| Jetpack Compose (BOM, UI, Foundation, Material 3, Activity Compose) | Apache-2.0 | Gradle dependencies |
+| AndroidX / Kotlin standard library | Apache-2.0 | Gradle dependencies |
+| Kyant0 Backdrop and Shapes | Apache-2.0 | `io.github.kyant0:backdrop:1.0.6`, `io.github.kyant0:shapes:1.2.0` |
+| AndroidLiquidGlass catalog components (`pi-app/src/main/java/com/kyant/backdrop/catalog/`) | Apache-2.0 | Lift gesture, highlight and bottom-tab helpers adapted from the Kyant0 catalog |
+
+## Web UI assets (included in `pi-app/src/main/assets/`)
 
 | Component | License | Files |
 | --- | --- | --- |
-| xterm.js | MIT | `assets/xterm.js`, `assets/xterm.css` |
-| marked | MIT | `assets/marked.js`; see `assets/licenses/marked-LICENSE` |
-| DOMPurify | Apache-2.0 OR MPL-2.0 | `assets/purify.js`; see `assets/licenses/dompurify-LICENSE` |
-| Inter, Source Han-derived CJK and Spectral fonts | SIL Open Font License 1.1 | `assets/fonts/`; see `OFL-CC-Text.txt` and `OFL-CCMono.txt` |
+| xterm.js | MIT | `xterm.js`, `xterm.css` |
+| marked | MIT | `marked.js`; see `licenses/marked-LICENSE` |
+| DOMPurify | Apache-2.0 OR MPL-2.0 | `purify.js`; see `licenses/dompurify-LICENSE` |
+| Inter, Source Han-derived CJK and Spectral fonts | SIL Open Font License 1.1 | `fonts/`; see `OFL-CC-Text.txt` and `OFL-CCMono.txt` |
 
 ## Android system components
 
-The build uses the device's `framework.jar` / `framework-res.apk` only to compile and link against
-the Android platform. They are not redistributed in this repository or the APK under this project's
-license; Android is a trademark of Google LLC.
+The build compiles against the official Android SDK (`compileSdk 37`). Android is a trademark of
+Google LLC; the SDK is not redistributed in this repository.

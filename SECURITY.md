@@ -7,7 +7,7 @@
 | Latest release (`main`) | Yes |
 | Older builds | No |
 
-> 注意：仓库 `main` 当前为 `versionCode 19 / versionName 1.1.1`，而 GitHub Releases 上最新的 `v1.0beta` 为 `versionCode 68`。**在补齐源码同步之前，Release 页面上的 APK 无法从仓库复现**；请只使用带有 SHA-256 且已与仓库 tag 对上的版本。
+> 当前源码基线为 `versionCode 75 / versionName 1.1.3`。只使用 Release 说明中带有 SHA-256、且与对应 tag 源码一致的 APK。
 
 ## Reporting a Vulnerability / 报告安全漏洞
 
@@ -23,8 +23,8 @@ Please do **not** open a public GitHub issue for undisclosed security vulnerabil
 Pi Desktop 在 Android 应用私有沙盒目录内运行本地 Node / Pi 编码代理，核心信任边界包括：
 
 1. **工具执行门禁（`permission-extension.js` + `PiService`）**：在调用 `bash` / `edit` / `write` 等具副作用工具前拦截并弹起确认卡片；安全拦截扩展不应被普通扩展开关意外卸载，后台定时任务也不应静默放行高危命令。
-2. **WebView 与 `AndroidBridge`（`MainActivity.java` + `assets/app.js`）**：Markdown 输出必须经 `DOMPurify` 清洗；所有涉及文件与会话路径的桥接方法必须通过 `getCanonicalPath()` 校验目录边界。
-3. **运行时解包（`RuntimeInstaller.java`）**：解压 `assets/usr.zip` 必须防范 Zip Slip 路径穿越，并建议配合完整性校验。
+2. **WebView 与 `AndroidBridge`（`MainActivity.java` + `pi-app/src/main/assets/app.js`）**：Markdown 输出必须经 `DOMPurify` 清洗；所有涉及文件与会话路径的桥接方法必须通过 `getCanonicalPath()` 校验目录边界。
+3. **运行时解包（`RuntimeInstaller.java`）**：解压 `pi-app/src/main/assets/usr.zip` 必须防范 Zip Slip 路径穿越，并建议配合完整性校验。
 4. **发布透明度**：每个 Release 的二进制 APK 应与仓库对应提交/标签源码保持一致，并在 Release 说明中附带 SHA-256 校验值。
 
 ## Known issues / 已确认但未修复的风险

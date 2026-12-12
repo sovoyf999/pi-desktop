@@ -1,6 +1,6 @@
 # Pi Desktop
 
-<img src="res/drawable/icon.png" width="96" align="right" alt="Pi Desktop icon">
+<img src="pi-app/src/main/res/drawable/icon.png" width="96" align="right" alt="Pi Desktop icon">
 
 **An Android client that runs the official [Pi](https://pi.dev) coding agent locally.**
 
@@ -54,14 +54,14 @@ APK
 │  ├─ Session         PTY running Pi TUI or bash -l
 │  └─ AuthSession     PTY running pi auth login
 ├─ RuntimeInstaller   extracts assets/usr.zip into files/usr (STAMP-gated)
-├─ jni/pty.c          forkpty + execve + TIOCSWINSZ + SIGWINCH
+├─ pi-app/src/main/jni/pty.c  forkpty + execve + TIOCSWINSZ + SIGWINCH
 ├─ permission-extension.js
 │                     Pi extension: tool_call → extension_ui_request → app dialog
-├─ tools/verify-ui.mjs, tools/verify-permission.mjs
-│                     reproducible UI / extension gates
-└─ assets/
+├─ tools/verify-governance.mjs
+│                     reproducible repository gate
+└─ pi-app/src/main/assets/
    ├─ index.html, app.css, app.js, xterm.js, marked.js, purify.js
-   └─ usr.zip (not committed; ≈ 202 MB, stored uncompressed)
+   └─ usr.zip (not committed; ≈ 120 MB, stored uncompressed)
       ├─ bin/node, bash, rg, fd, git, curl, jq, pi
       ├─ libexec/git-core
       ├─ share/pi/pi-permission.js
@@ -85,45 +85,37 @@ App-private paths:
 
 ## Build
 
-The checked-in build targets an on-device toolchain. It deliberately
-avoids Gradle and the Android SDK: `aapt2`, `d8`, `apksigner`, `clang` and a `framework.jar`-derived
-classpath are taken from the device.
-
-Prerequisites:
-
-- Android 8+ arm64 device with an on-device toolchain (`PREFIX`, default
-  `/data/user/0/cc.codroid/files/usr`)
-- `node`, `bash`, `git`, `curl`, `jq` in `$PREFIX/bin`
-- Pi installed under `$PREFIX/lib/node_modules/@earendil-works/pi-coding-agent`
-- JDK 21, Python 3.8+, `zip`/`unzip`
-- `tools/make-classpath.sh` output at `$TMPDIR/pidesk-build/framework-api52.jar`
+Requires JDK 21 and Android SDK 37. The repository does not carry the ~120 MB local runtime pack
+`pi-app/src/main/assets/usr.zip` (Node, Pi, bash, git, Python, ffmpeg). You can take it from a
+[release](https://github.com/sovoyf999/pi-desktop/releases/latest) APK:
 
 ```sh
-# 1. Generate a compile classpath from the device framework (once per system update)
-tools/make-classpath.sh
-
-# 2. Collect the runtime and build assets/usr.zip (≈ 202 MB, stored uncompressed)
-python3 -I stage-runtime.py
-
-# 3. Compile, package and sign
-./build.sh
-# → PiDesktop-1.0beta.apk
+unzip -p PiDesktop-*.apk assets/usr.zip > pi-app/src/main/assets/usr.zip
 ```
 
-A standard Android SDK/Gradle build is not included yet; the source layout is plain Java + native JNI
-and can be ported.
+The signing keystore is not committed. Without `pi-app/keystore/debug.keystore` the release build
+stays unsigned; to produce an installable sideload APK, generate a debug key first:
+
+```sh
+keytool -genkeypair -keystore pi-app/keystore/debug.keystore -alias androiddebugkey \
+  -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000
+./gradlew :pi-app:assembleRelease
+# → pi-app/build/outputs/apk/release/pi-app-release.apk
+```
+
+`targetSdk` is pinned to 28 on purpose: Android 10+ forbids `exec()` from app-private storage,
+and the bundled Node/Pi runtime runs as the app UID.
 
 ## Verify
 
 ```sh
-npm install          # jsdom for the UI gate
-npm run verify
+node --check pi-app/src/main/assets/app.js
+node tools/verify-governance.mjs
 ```
 
-`tools/verify-ui.mjs` boots the real `assets/index.html` in jsdom with a stubbed bridge and checks
-the title, brand regressions, settings/plus/scheduler/lineage/usage/bookmarks/extensions panels and
-the tool-confirmation sheet. `tools/verify-permission.mjs` runs a mock model endpoint through Pi RPC
-and asserts that an allowed `bash` tool executes and a denied one is blocked.
+`tools/verify-governance.mjs` is the static repository gate: required governance files, pinned
+GitHub Actions, least-privilege workflow permissions, no committed binaries or keystores, and the
+tool-confirmation mount points in `PiService`. CI runs the same checks on every pull request.
 
 ## Privacy and security
 

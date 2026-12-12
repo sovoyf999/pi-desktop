@@ -1,6 +1,6 @@
 # Pi Desktop
 
-<img src="res/drawable/icon.png" width="96" align="right" alt="Pi Desktop 图标">
+<img src="pi-app/src/main/res/drawable/icon.png" width="96" align="right" alt="Pi Desktop 图标">
 
 **把一台安卓设备变成可以随身携带的本地 AI 工作站。**
 
@@ -86,12 +86,12 @@ Pi Desktop 反过来——运行时、文件、会话、密钥全部在设备本
 ## 架构
 
 ```
-APK
-├─ MainActivity       全屏 WebView + AndroidBridge + 原生 Compose 底栏
-├─ PiService          前台服务，1–4 个独立 RPC 会话进程
-├─ RuntimeInstaller   assets/usr.zip → 应用私有目录
-├─ jni/pty.c          PTY：终端与 shell
-└─ assets/            聊天界面、终端、设置、运行时
+pi-app/src/main
+├─ java/dev/pidesktop/MainActivity.java   全屏 WebView + AndroidBridge + 原生 Compose 底栏
+├─ java/dev/pidesktop/PiService.java      前台服务，1–4 个独立 RPC 会话进程
+├─ java/dev/pidesktop/RuntimeInstaller.java   assets/usr.zip → 应用私有目录
+├─ jni/pty.c                              PTY：终端与 shell
+└─ assets/                                聊天界面、终端、设置
 ```
 
 - 聊天：WebView ⇄ AndroidBridge ⇄ Pi RPC（JSONL）；
@@ -100,12 +100,26 @@ APK
 
 ## 构建
 
-需要 JDK 21、Android SDK 37，以及设备端可执行的 aapt2。运行时包放在 `assets/usr.zip`。
+需要 JDK 21 与 Android SDK 37。仓库不包含体积约 120 MB 的本地运行时包
+`pi-app/src/main/assets/usr.zip`（内含 Node、Pi、bash、git、Python、ffmpeg 等），
+可直接从 [Releases](https://github.com/sovoyf999/pi-desktop/releases/latest) 的 APK 里取出：
 
 ```sh
+unzip -p PiDesktop-*.apk assets/usr.zip > pi-app/src/main/assets/usr.zip
+```
+
+签名密钥不入库。本地没有 `pi-app/keystore/debug.keystore` 时 release 产物为未签名包；
+需要可安装的包时先生成调试签名：
+
+```sh
+keytool -genkeypair -keystore pi-app/keystore/debug.keystore -alias androiddebugkey \
+  -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000
 ./gradlew :pi-app:assembleRelease
 # → pi-app/build/outputs/apk/release/pi-app-release.apk
 ```
+
+`targetSdk` 固定为 28：Android 10 起禁止从应用私有目录 `exec()`，而本地 Node/Pi
+运行时必须以应用身份执行。`lint { disable += "ExpiredTargetSdkVersion" }` 由此而来。
 
 ## 隐私
 

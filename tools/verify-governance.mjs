@@ -34,7 +34,9 @@ for (const rel of [
   "THIRD-PARTY.md",
   "SECURITY.md",
   "AGENTS.md",
-  "package-lock.json",
+  "permission-extension.js",
+  "pi-app/build.gradle.kts",
+  "pi-app/src/main/AndroidManifest.xml",
   ".github/CODEOWNERS",
   ".github/dependabot.yml",
   ".github/workflows/ci.yml",
@@ -44,17 +46,20 @@ for (const rel of [
   must(fs.existsSync(path.join(root, rel)), `缺少必需的治理文件: ${rel}`);
 }
 
-// package.json 必须显式声明 ESM：permission-extension.js 依赖它，
-// 否则在非 Node>=22.12 环境下靠“模块语法探测”兜底，属于隐式契约。
-const pkgRaw = read("package.json");
-if (pkgRaw) {
-  try {
-    const pkg = JSON.parse(pkgRaw);
-    must(pkg.type === "module", 'package.json: 必须显式声明 "type": "module"（permission-extension.js 是 ESM）');
-    must(pkg.devDependencies && pkg.devDependencies.jsdom, "package.json: 缺少 jsdom devDependency（tools/verify-ui.mjs 依赖）");
-  } catch (e) {
-    failures.push(`package.json 解析失败: ${e.message}`);
-  }
+// 版本号必须与 README / AGENTS 的发布说明处于同一量级，避免又出现
+// “仓库 1.1.1、Release 1.1.3”这种二进制无法复现的漂移。
+const gradleApp = read("pi-app/build.gradle.kts");
+const vc = gradleApp.match(/versionCode\s*=\s*(\d+)/);
+const vn = gradleApp.match(/versionName\s*=\s*"([^"]+)"/);
+must(!!vc && !!vn, "pi-app/build.gradle.kts: 缺少 versionCode / versionName");
+if (vc && vn) {
+  must(Number(vc[1]) >= 75, `versionCode 必须单调递增（当前 ${vc[1]}，基线 75）`);
+  const sem = vn[1].split(".").map((n) => Number(n) || 0);
+  const base = [1, 1, 3];
+  const newer = sem[0] > base[0]
+    || (sem[0] === base[0] && (sem[1] > base[1]
+      || (sem[1] === base[1] && sem[2] >= base[2])));
+  must(newer, `versionName 落后于基线 1.1.3（当前 ${vn[1]}）`);
 }
 
 // 2. workflow 供应链卫生
@@ -196,6 +201,12 @@ function verifyPins(tasks) {
 // 3. 禁止提交编译产物 / 密钥库（zip 里含 assets/usr.zip）
 verifyPins(pinTasks);
 const forbiddenExt = /\.(apk|aab|ap_|dex|jar|aar|so|so\.\d+|dll|dylib|zip|tgz|gz|keystore|jks|jks\d*|pem|p12|pfx)$/i;
+// 两个带源码的例外：Gradle 官方 wrapper 与由 pi-app/src/main/jni/pty.c 编译出的
+// 8 KB JNI 库。其余二进制一律不入库（usr.zip 走 Release）。
+const allowedBinary = new Set([
+  "gradle/wrapper/gradle-wrapper.jar",
+  "pi-app/src/main/jniLibs/arm64-v8a/libpty.so",
+]);
 let tracked = [];
 try {
   tracked = execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8", env: gitEnv() })
@@ -209,7 +220,7 @@ try {
 }
 for (const f of tracked) {
   if (/^node_modules\//.test(f)) continue;
-  must(!forbiddenExt.test(f), `仓库中跟踪了禁止的二进制/密钥文件: ${f}`);
+  must(!forbiddenExt.test(f) || allowedBinary.has(f), `仓库中跟踪了禁止的二进制/密钥文件: ${f}`);
 }
 
 function walk(dir, rel) {
@@ -228,26 +239,20 @@ function gitEnv() {
   return { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null" };
 }
 
-// 4. 信任边界一致性：工具确认扩展在 Java 侧挂载路径必须与打包脚本产出的路径一致，
-//    否则门禁会在设备上静默“不存在”（PiService 只在 approveExt.isFile() 时挂载）。
-const piSvc = read("java/dev/pidesktop/PiService.java");
-const stage = read("stage-runtime.py");
-if (piSvc && stage) {
+// 4. 信任边界一致性：工具确认扩展在 Java 侧的两条拉起路径（TUI / RPC）都必须挂载
+//    usr/share/pi/pi-permission.js，否则确认门禁会在设备上静默失效。
+const piSvc = read("pi-app/src/main/java/dev/pidesktop/PiService.java");
+if (piSvc) {
   const mounted = [...piSvc.matchAll(/new File\(usr,\s*"([^"]*pi-permission[^"]*)"\)/g)].map((m) => m[1]);
   must(mounted.length >= 2, "PiService.java: TUI 与 RPC 两条路径都应挂载 pi-permission.js，检测到的挂载点数量异常");
-  const staged = [...stage.matchAll(/os\.path\.join\(STAGE,\s*"share\/pi"\)[\s\S]{0,200}?"pi-permission\.js"/g)];
-  must(staged.length >= 1 || /pi-permission\.js/.test(stage), "stage-runtime.py: 未见把 permission-extension.js 复制成 pi-permission.js 的步骤");
-  if (mounted.length) {
-    for (const p of mounted) {
-      must(stage.includes("pi-permission.js") && p.endsWith("pi-permission.js"), `挂载路径与打包产物名不一致: ${p}`);
-    }
+  for (const p of mounted) {
+    must(p === "share/pi/pi-permission.js", `PiService.java: 意外的权限扩展挂载路径 ${p}`);
   }
-  must(
-    /permission-extension\.js/.test(stage),
-    "stage-runtime.py: 应显式从仓库根目录的 permission-extension.js 复制，而不是维护第二份副本",
-  );
-} else if (!piSvc) {
-  warn("未找到 java/dev/pidesktop/PiService.java，跳过信任边界一致性检查");
+  if (/approveExt\.isFile\(\)\s*&&\s*pref\("extensions",\s*true\)/.test(piSvc)) {
+    warn("PiService.java: pi-permission.js 仍受 extensions 开关控制（已知风险，见 AGENTS.md 第 4 节）");
+  }
+} else {
+  must(false, "缺少 pi-app/src/main/java/dev/pidesktop/PiService.java");
 }
 
 if (warnings.length) {

@@ -24,9 +24,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Once the Gradle Android sources are pushed to the repo, add `java-kotlin`
-        # with an explicit build command or Gradle setup.
-        language: [javascript-typescript, python, actions]
+        # java-kotlin rides no-build mode: Gradle/Android SDK are not installed on
+        # the runner, and CodeQL only needs the sources for this scan.
+        language: [javascript-typescript, java-kotlin, python, actions]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
