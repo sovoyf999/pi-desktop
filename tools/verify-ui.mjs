@@ -2,9 +2,10 @@
 // Catches broken selectors, missing sheets, brand regressions and JS exceptions before packaging.
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const html = fs.readFileSync(path.join(root, "assets/index.html"), "utf8").replace(/<script src="[^"]+"><\/script>/g, "");
 const errors = [];
 const bridge = {

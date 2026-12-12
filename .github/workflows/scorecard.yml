@@ -2,6 +2,7 @@ name: OpenSSF Scorecard
 
 on:
   branch_protection_rule:
+  workflow_dispatch: {}
   schedule:
     - cron: '29 5 * * 1'
   push:
@@ -13,6 +14,7 @@ jobs:
   analysis:
     name: Scorecard analysis
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       security-events: write
       id-token: write
@@ -28,14 +30,18 @@ jobs:
         with:
           results_file: results.sarif
           results_format: sarif
+          # 公开仓库才发布到 Scorecard API（启用徽章与 REST 查询）。
+          # 仓库转私有或需要停止外发时改这里，同时删掉 id-token: write。
           publish_results: true
 
-      - name: Upload artifact
+      - name: Upload artifact (always, even on analysis failure)
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: SARIF file
+          name: Scorecard SARIF
           path: results.sarif
           retention-days: 5
+          if-no-files-found: warn
 
       - name: Upload to code-scanning
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4

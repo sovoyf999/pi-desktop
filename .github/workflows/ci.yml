@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -17,7 +18,7 @@ jobs:
   verify:
     name: Harness & Static Gates
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -27,11 +28,13 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: 22
+          # jsdom 31.x 声明 engines "^22.22.2 || ^24.15.0 || >=26.0.0"；
+          # 只写 "22" 会随 runner 镜像漂移，这里锁定次版本。
+          node-version: "22.22"
           cache: npm
 
       - name: Install devDependencies
-        run: npm ci --no-audit --no-fund
+        run: npm ci --no-audit --no-fund --ignore-scripts
 
       - name: JavaScript syntax & UI/permission gates
         run: |
@@ -48,12 +51,23 @@ jobs:
 
       - name: JNI C syntax check
         run: |
-          JNI_INC="$(dirname "$(find /usr/lib/jvm -name jni.h 2>/dev/null | head -n 1)")"
-          if [ -z "$JNI_INC" ] || [ ! -f "$JNI_INC/jni.h" ]; then
-            echo "jni.h not found under /usr/lib/jvm" >&2
+          set -eu
+          for c in "${JAVA_HOME:-}" "${JAVA_HOME_21_X64:-}" "${JAVA_HOME_17_X64:-}"; do
+            [ -n "$c" ] && [ -f "$c/include/jni.h" ] && JNI_INC="$c/include" && break
+          done
+          if [ -z "${JNI_INC:-}" ]; then
+            found="$(find /usr/lib/jvm -name jni.h -path '*/include/jni.h' 2>/dev/null | head -n 1 || true)"
+            [ -n "$found" ] && JNI_INC="$(dirname "$found")"
+          fi
+          if [ -z "${JNI_INC:-}" ] || [ ! -f "${JNI_INC}/jni.h" ]; then
+            echo "::error::runner 上找不到 jni.h（JAVA_HOME / \$JAVA_HOME_2x_X64 / /usr/lib/jvm 全部落空）。" >&2
+            echo "::error::这是环境缺 JDK，不是代码问题；请确认 runs-on 仍为 ubuntu-latest 或显式加 setup-java。" >&2
             exit 1
           fi
+          echo "JNI headers: $JNI_INC"
           gcc -fsyntax-only -Wall -Wextra -I"$JNI_INC" -I"$JNI_INC/linux" jni/pty.c jni/ptyhost.c
 
       - name: Governance & supply-chain hygiene gate
+        env:
+          SKIP_PIN_CHECK: "0"
         run: node tools/verify-governance.mjs

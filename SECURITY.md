@@ -7,6 +7,8 @@
 | Latest release (`main`) | Yes |
 | Older builds | No |
 
+> 注意：仓库 `main` 当前为 `versionCode 19 / versionName 1.1.1`，而 GitHub Releases 上最新的 `v1.0beta` 为 `versionCode 68`。**在补齐源码同步之前，Release 页面上的 APK 无法从仓库复现**；请只使用带有 SHA-256 且已与仓库 tag 对上的版本。
+
 ## Reporting a Vulnerability / 报告安全漏洞
 
 请不要在公开 Issue 中直接披露未修复的高危漏洞（如命令注入、路径穿越、WebView XSS、权限绕过或凭据泄露）。
@@ -24,3 +26,14 @@ Pi Desktop 在 Android 应用私有沙盒目录内运行本地 Node / Pi 编码�
 2. **WebView 与 `AndroidBridge`（`MainActivity.java` + `assets/app.js`）**：Markdown 输出必须经 `DOMPurify` 清洗；所有涉及文件与会话路径的桥接方法必须通过 `getCanonicalPath()` 校验目录边界。
 3. **运行时解包（`RuntimeInstaller.java`）**：解压 `assets/usr.zip` 必须防范 Zip Slip 路径穿越，并建议配合完整性校验。
 4. **发布透明度**：每个 Release 的二进制 APK 应与仓库对应提交/标签源码保持一致，并在 Release 说明中附带 SHA-256 校验值。
+
+## Known issues / 已确认但未修复的风险
+
+下列内容已对着 `main` 源码逐条核实，修复前请视为产品当前行为（详细修复方向见 `AGENTS.md` 第 4 节）：
+
+1. **关闭「扩展」会一并关闭工具确认门禁**——安全扩展 `pi-permission.js` 的挂载与第三方扩展开关耦合（TUI 与 RPC 两处均如此）。如果你依赖工具确认作为防线，请**保持扩展开关开启**，并知道关掉它就等于 `bash` / `edit` / `write` 不再询问。
+2. **定时（后台）任务不弹工具确认**——计划任务以 `PI_APPROVE_TOOLS=0` 启动 Pi；任务运行期间共享同一会话的人工操作也不会弹确认。
+3. **确认扩展在 `toolName` 缺失时 fail-open**。
+4. **`usr.zip` 解压无完整性校验**（仅靠 APK 签名间接保障），且路径防护使用 `".."` 子串黑名单。
+
+上述任一项的实际利用都需要用户已在自己的设备上主动开启对应功能或安装同签名 APK，不属于远程可触发的高危漏洞；但如果你有新的利用链（例如从 WebView 到 `AndroidBridge` 的路径穿越），请按上面的私密渠道报告。
