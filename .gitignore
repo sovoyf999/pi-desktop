@@ -1,8 +1,17 @@
-build/
-assets/usr.zip
+.gradle/
+.kotlin/
+.idea/
+*.iml
+local.properties
+**/build/
+*.hprof
+hs_err_*.log
+
+# Keystores and build outputs never enter the repository.
+*.jks
+*.keystore
 *.apk
-removed-gateway/
-__pycache__/
-.DS_Store
-*.idsig
-node_modules/
+*.aab
+
+# The local Pi runtime pack is distributed through Releases, not Git.
+pi-app/src/main/assets/usr.zip

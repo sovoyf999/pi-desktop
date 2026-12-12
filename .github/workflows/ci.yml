@@ -28,26 +28,16 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          # jsdom 31.x 声明 engines "^22.22.2 || ^24.15.0 || >=26.0.0"；
-          # 只写 "22" 会随 runner 镜像漂移，这里锁定次版本。
           node-version: "22.22"
-          cache: npm
 
-      - name: Install devDependencies
-        run: npm ci --no-audit --no-fund --ignore-scripts
-
-      - name: JavaScript syntax & UI/permission gates
+      - name: JavaScript syntax
         run: |
-          node --check assets/app.js
+          node --check pi-app/src/main/assets/app.js
+          node --check pi-app/src/main/assets/extras.js
+          node --check pi-app/src/main/assets/miuix-settings.js
+          node --check pi-app/src/main/assets/glass-editor.js
+          node --check pi-app/src/main/assets/accent-wheel.js
           node --check permission-extension.js
-          node tools/verify-ui.mjs
-          node tools/verify-permission-unit.mjs
-
-      - name: Python syntax check
-        run: python3 -m py_compile stage-runtime.py tools/fixver.py
-
-      - name: Shell script syntax check
-        run: bash -n build.sh tools/verify.sh tools/make-classpath.sh
 
       - name: JNI C syntax check
         run: |
@@ -65,7 +55,7 @@ jobs:
             exit 1
           fi
           echo "JNI headers: $JNI_INC"
-          gcc -fsyntax-only -Wall -Wextra -I"$JNI_INC" -I"$JNI_INC/linux" jni/pty.c jni/ptyhost.c
+          gcc -fsyntax-only -Wall -Wextra -I"$JNI_INC" -I"$JNI_INC/linux" pi-app/src/main/jni/pty.c
 
       - name: Governance & supply-chain hygiene gate
         env:
