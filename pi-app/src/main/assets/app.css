@@ -4341,3 +4341,63 @@ body.kbd-open.native-shell #chatScroll { padding-bottom: 130px; }
 }
 #artifactScrim.closing { opacity: 0 !important; transition: opacity .2s ease !important; }
 .artifact-list { max-height: calc(76vh - 70px); overflow-y: auto; }
+
+/* ════════════════════════════════════════════════════════════════
+   1.1.4 — stable floating layout, frosted composer, cheaper glass.
+   ════════════════════════════════════════════════════════════════ */
+
+/* The composer floats 86px above the dock and is ~100px tall. 150px of
+   bottom padding left the last message actions (copy / bookmark) behind
+   it; 212px keeps them visible when the chat is scrolled to the end. */
+#chatScroll { overflow-anchor: none; scroll-behavior: auto; }
+body.native-shell #chatScroll { padding-bottom: var(--chat-pad, 212px) !important; }
+
+/* A long conversation made the flex container shrink the slot bar from
+   32px to ~10px, clipping the chips under the context bar. Never shrink it. */
+.pi-slot-bar { flex: 0 0 auto !important; min-height: 34px; }
+
+/* Composer keeps a real live blur, with a heavier fill so text never ghosts
+   through. 18px is visibly frosted but far cheaper than the old 34px pass. */
+body.native-shell #composer,
+body.native-shell #composer:focus-within,
+body.dark.native-shell #composer,
+body.dark.native-shell #composer:focus-within {
+  -webkit-backdrop-filter: blur(18px) saturate(1.35) !important;
+  backdrop-filter: blur(18px) saturate(1.35) !important;
+}
+body.native-shell #composer {
+  background: rgba(252,252,253,.88) !important;
+  border: .5px solid rgba(255,255,255,.92) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,1), 0 8px 24px rgba(30,50,90,.12) !important;
+}
+body.dark.native-shell #composer {
+  background: rgba(24,25,28,.90) !important;
+  border-color: rgba(255,255,255,.14) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 8px 24px rgba(0,0,0,.42) !important;
+}
+body.native-shell #composer:focus-within { background: rgba(252,252,253,.94) !important; }
+body.dark.native-shell #composer:focus-within { background: rgba(28,29,33,.94) !important; }
+body.native-shell #composer:focus-within {
+  border-color: rgba(255,255,255,.9) !important;
+}
+body.dark.native-shell #composer:focus-within { border-color: rgba(255,255,255,.16) !important; }
+
+/* Only the composer keeps a live backdrop-filter. Full-width top/context
+   bars and the status chips get near-opaque fills instead: same look while
+   scrolling, without four extra full-width GPU blur passes per frame. */
+body.native-shell #topbar,
+body.native-shell #ctxBar,
+body.native-shell #statusLine .access-chip,
+body.native-shell #statusLine .think-chip,
+body.native-shell .access-chip {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+body.light.native-shell #topbar { background: rgba(250,250,252,.96) !important; }
+body.dark.native-shell #topbar { background: rgba(16,17,20,.95) !important; }
+body.light.native-shell #ctxBar { background: rgba(250,250,252,.92) !important; }
+body.dark.native-shell #ctxBar { background: rgba(16,17,20,.90) !important; }
+body.native-shell #statusLine .access-chip,
+body.native-shell .access-chip {
+  background: color-mix(in srgb, var(--bg) 84%, transparent) !important;
+}

@@ -14,8 +14,8 @@ android {
         applicationId = "dev.pidesktop"
         minSdk = 26
         targetSdk = 28
-        versionCode = 75
-        versionName = "1.1.3"
+        versionCode = 76
+        versionName = "1.1.4"
     }
 
     signingConfigs {
