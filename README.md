@@ -2,11 +2,11 @@
 
 <img src="res/drawable/icon.png" width="96" align="right" alt="Pi Desktop 图标">
 
-**在安卓上本地运行官方 [Pi](https://pi.dev) 编码 agent 的客户端。**
+**把一台安卓设备变成可以随身携带的本地 AI 工作站。**
 
-APK 自带 Node、Pi、bash、git、curl、jq、Python 与 ffmpeg，agent 在应用私有目录里读写文件、执行命令，
-不依赖远程 IDE 服务器。界面是自研的 Android/WebView + 原生 Compose 混合实现，底栏与外观面板使用官方
-液态玻璃材质库。
+Pi Desktop 在手机上直接运行官方 Pi 编码 agent：内置 Node、bash、git、curl、jq、Python 与 ffmpeg，
+agent 在应用私有工作区里读写文件、执行命令、跑构建、处理媒体，不依赖远程开发机，也不上传你的文件。
+聊天、终端、文件、项目、定时任务都在一个应用里，离线可用，联网只发生在你配置的模型接口上。
 
 [English](README.en.md)
 
@@ -15,89 +15,109 @@ APK 自带 Node、Pi、bash、git、curl、jq、Python 与 ffmpeg，agent 在应
 ![Android 8+](https://img.shields.io/badge/Android-8%2B%20arm64-3ddc84)
 ![Pi 1.9.1](https://img.shields.io/badge/Pi-1.9.1-111111)
 
-## 下载
+## 它是什么
 
-从 [Releases](https://github.com/sovoyf999/pi-desktop/releases/latest) 下载最新 APK。
+手机上的 agent 通常只是远程服务的遥控器：文件在云端、命令在别人的机器上、断网就停摆。
+Pi Desktop 反过来——运行时、文件、会话、密钥全部在设备本地，模型只负责思考，工具调用都在手机上真实执行。
 
-- 包名：`dev.pidesktop`
-- 版本：`1.0beta`（versionCode 68）
-- minSdk 26，targetSdk 28，arm64-v8a
-- 调试签名、侧载版本，没有上架 Google Play
-- APK 约 142 MB；首次启动会在应用私有目录展开约 330 MB 运行时，界面会显示进度。语音输入需要系统语音服务和录音权限。
+它适合这些场景：
 
-安装后打开 **设置 → 接口与 API Key** 填密钥或自定义兼容接口，也可以在登录面板里用 Pi 的账户登录。
+- 在通勤、旅行、床上，用一部手机改代码、查日志、跑脚本；
+- 把手机当作一台随时可用的 Linux 小机器，随手写 Python、转码、处理文档；
+- 给不方便开电脑的场合留一个完整的编码助手；
+- 用多个会话并行处理不同任务，像桌面上开多个编辑器窗口一样。
+
+## 快速开始
+
+1. 从 [Releases](https://github.com/sovoyf999/pi-desktop/releases/latest) 下载 APK 并安装（arm64，Android 8 以上）。
+2. 首次启动会展开本地运行时，界面上有进度提示，等它完成。
+3. 打开右上角菜单 → 登录，选择账号登录，或填入你自己的 API Key / 自定义兼容接口。
+4. 在输入框里描述你要做的事，例如「把工作区里的 CSV 合并成一份」。
+5. agent 需要执行命令或改文件时，会弹出确认卡片；你可以逐条确认，也可以在设置里调整权限等级。
+
+包名 `dev.pidesktop`，调试签名侧载包。应用不需要 root。
 
 ## 功能
 
-| 模块 | 内容 |
-| --- | --- |
-| 聊天 | 流式文字、思考块、工具卡片、Markdown、代码块/表格复制、重新生成、追加意见、图片附件、系统语音输入 |
-| 并行会话 | 同时运行 1–4 个独立任务，顶栏槽位切换，切走不打断正在跑的一轮，设置里可调上限 |
-| 上下文 | 实时占用进度条，可拖动压缩阈值（50–100%），越线自动压缩 |
-| 会话 | 新建 / 切换 / 重命名 / 删除 / 搜索 / 分享；跨会话全文搜索；重启应用后历史还在 |
-| 模型 | 模型列表、思考强度（默认/低/高/最大/关闭，强制生效）、上下文占用、花费 |
-| 接口 | 内置提供商登录、密钥保存、自定义接口（地址、协议、密钥、多个模型 ID、上下文窗口） |
-| 工具安全 | 权限等级（全部拒绝 / 安全放行 / 全部放行 / 自动）+ 工具确认总开关与逐项开关 |
-| 外观 | 液态玻璃底栏与参数面板、浅色/深色自动跟随、强调色色相轮盘 + HEX + 不透明度、MiSans、界面缩放、紧凑模式 |
-| 文件 | 浏览、预览、编辑、新建文件/文件夹 |
-| 终端 | Pi TUI 和真正的 bash，两种模式可切换，都跑在 PTY 里 |
-| 项目 | 切换工作区子目录，文件和终端跟着走 |
-| 产出 | 自动收集本轮写/改过的文件，抽屉「产出」里一键预览 |
-| 多 Agent | 同一句话同时派给多个空闲会话，配合并行槽对比结果 |
-| 其他 | 扩展/技能列表、内置技能安装、配置文件编辑、Android 定时任务、最近文件、时间线、书签跳回消息、用量页 |
+**聊天与任务**
+- 流式回答、思考块、工具调用卡片、Markdown、代码高亮、代码块与表格一键复制；
+- 对任意回答重新生成，或追加意见继续追问；
+- 图片附件、通用文件导入、系统语音输入；
+- 后台完成时推送系统通知，切走应用也不会错过结果。
+
+**并行会话**
+- 同时运行 1–4 个独立任务，顶栏槽位切换；
+- 切走不会打断正在跑的那一轮，新对话自动落在空闲槽；
+- 可以开启多 Agent 模式，把同一句话同时派给多个会话对比结果。
+
+**本地工作区**
+- 文件浏览、预览、编辑、新建、分享；
+- 项目切换：不同子目录各自一套文件和终端；
+- 「产出」面板自动收集本轮写过的文件，一键打开预览。
+
+**终端**
+- 真正的 bash（PTY + xterm），以及 Pi 的 TUI 模式，可随时切换；
+- 终端和工作区跟随当前项目目录。
+
+**模型与上下文**
+- 多提供商、自定义接口（地址、协议、密钥、多个模型 ID、上下文窗口）；
+- 思考强度五档：默认 / 低 / 高 / 最大 / 关闭；
+- 顶部实时显示今日用量与会话用量，可识别 `128k`、`1m` 这类缩写；
+- 上下文占用进度条 + 可拖动压缩阈值（50–100%），越线自动压缩。
+
+**安全**
+- 权限等级：全部拒绝 / 安全放行 / 全部放行 / 自动；
+- 工具确认总开关，bash、读、编辑、写入可逐项控制；
+- 所有密钥、会话、日志都在应用私有存储里，没有遥测。
+
+**外观**
+- 浅色 / 深色自动跟随，强调色色相轮盘 + HEX + 不透明度；
+- 界面缩放、紧凑模式、字体与间距可调。
+
+## 使用技巧
+
+- **长任务**：直接让它跑，切到别的会话或退出应用，完成后会收到通知。
+- **多个任务**：设置里把并行会话调到 2–4，用顶栏的「+」开新槽；每个槽有自己的会话历史。
+- **改代码**：先在项目里选好目录，让 agent 读取文件、提出修改，确认卡片里能看到具体命令和路径。
+- **省 token**：把压缩阈值调到 70–80%，长对话会自动摘要，不会一直吃满上下文。
+- **查历史**：抽屉里按今天 / 昨天 / 本周分组，搜索框可以搜标题；收藏按钮把重要回答钉住。
+- **装机必备**：Python、ffmpeg、git、rg、fd 都已经在本地，直接让 agent 用即可。
 
 ## 架构
 
 ```
 APK
-├─ MainActivity       全屏 edge-to-edge WebView + AndroidBridge
-├─ NativeDock         Compose 液态玻璃底栏（官方材质库）
-├─ PiService          前台服务
-│  └─ RpcSession ×1–4 每个并行槽一个 Pi RPC 进程（JSONL）
-├─ RuntimeInstaller   assets/usr.zip → files/usr（STAMP 控制重解）
-├─ jni/pty.c          forkpty + execve + TIOCSWINSZ + SIGWINCH
-└─ assets/            index.html、app.css、app.js、xterm.js、marked、purify、usr.zip
+├─ MainActivity       全屏 WebView + AndroidBridge + 原生 Compose 底栏
+├─ PiService          前台服务，1–4 个独立 RPC 会话进程
+├─ RuntimeInstaller   assets/usr.zip → 应用私有目录
+├─ jni/pty.c          PTY：终端与 shell
+└─ assets/            聊天界面、终端、设置、运行时
 ```
 
-聊天链路：WebView ⇄ AndroidBridge ⇄ `PiService.RpcSession` ⇄ `pi --mode rpc`（JSONL）。
-工具确认：Pi `tool_call` ⇄ 扩展 `ctx.ui.confirm` ⇄ `extension_ui_request` ⇄ 应用确认卡片。
-
-应用私有路径：
-
-- HOME：`files/home`
-- 工作区：`files/home/workspace`
-- Pi 配置：`files/home/.pi/agent`
-- 会话：`files/home/.pi/chat-sessions`（并行槽在 `parallel-N` 子目录）
+- 聊天：WebView ⇄ AndroidBridge ⇄ Pi RPC（JSONL）；
+- 工具确认：Pi 扩展把工具调用转成确认卡片，结果回传后继续执行；
+- 运行时：Node + Pi + bash/git/curl/jq/Python/ffmpeg，首次启动解压。
 
 ## 构建
 
-需要 JDK 21、Android SDK 37，以及设备端可执行的 `aapt2`（构建脚本通过 `android.aapt2FromMavenOverride`
-指定）。运行时包由 `assets/usr.zip` 提供，构建前先生成/更新它。
+需要 JDK 21、Android SDK 37，以及设备端可执行的 aapt2。运行时包放在 `assets/usr.zip`。
 
 ```sh
 ./gradlew :pi-app:assembleRelease
 # → pi-app/build/outputs/apk/release/pi-app-release.apk
 ```
 
-## 隐私与安全
+## 隐私
 
-- 文件、会话、密钥、日志都在应用私有存储里。
-- 没有内置统计或遥测；联网只用于你配置的模型接口，以及你主动执行的包安装。
-- APK 是调试签名的侧载包，不要当作应用商店发布版。
-
-## 限制
-
-- 首次启动展开约 330 MB；`STAMP` 变化后会重新展开。
-- 并行槽每个都是一个进程，开 4 个会明显吃内存。
-- 定时任务用系统闹钟每日触发，系统省电策略可能把它推迟几分钟。
-- 只打包了 arm64-v8a。
+- 文件、会话、密钥、日志均在应用私有存储；
+- 无统计、无遥测；联网只用于你配置的模型接口和你主动执行的安装；
+- 侧载调试签名，请从本仓库 Releases 获取。
 
 ## 第三方
 
-Pi 是 MIT 许可。运行时还包含 Node.js、bash、git、curl、jq、ripgrep、fd、Python、ffmpeg 及它们的依赖。
-界面包含 xterm.js（MIT）、marked（MIT）、DOMPurify（Apache-2.0 / MPL-2.0）和 OFL 字体。
-详见 [THIRD-PARTY.md](THIRD-PARTY.md)。
+Pi 为 MIT 许可。运行时包含 Node.js、bash、git、curl、jq、ripgrep、fd、Python、ffmpeg 及依赖；
+界面包含 xterm.js、marked、DOMPurify 与 OFL 字体。详见 [THIRD-PARTY.md](THIRD-PARTY.md)。
 
 ## 许可证
 
-本仓库的原创代码使用 [MIT License](LICENSE)。打包的第三方组件保留各自许可证。
+原创代码使用 [MIT License](LICENSE)。第三方组件保留各自许可证。
