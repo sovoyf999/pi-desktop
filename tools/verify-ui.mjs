@@ -6,7 +6,10 @@ import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const html = fs.readFileSync(path.join(root, "assets/index.html"), "utf8").replace(/<script src="[^"]+"><\/script>/g, "");
+// 不要用正则“剥离” <script> 标签：那是把正则当 HTML 清洗器用（CodeQL js/bad-tag-filter，high）。
+// 下面 JSDOM 已用 runScripts: "outside-only"，页面里的 <script src=...> 根本不会被取回或执行，
+// 真正要加载的 5 个脚本由后面的显式 w.eval() 循环负责，所以这里直接读原文即可。
+const html = fs.readFileSync(path.join(root, "assets/index.html"), "utf8");
 const errors = [];
 const bridge = {
   ready() {}, startRpc() {}, restartRpc() {}, rpcSend() {}, send() {}, resize() {},
